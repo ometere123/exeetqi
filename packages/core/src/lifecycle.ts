@@ -2,9 +2,9 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, chmodSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { open, parseEnvelope, seal, verifyRecipientCard, type RecipientCard } from "@qorechain/qoreseal";
-import type { Chain } from "./chain.js";
+import { DEFAULT_CHAIN_ID, type Chain } from "./chain.js";
 import { driveOp, prepareOp, realClock, type Clock } from "./anchor.js";
-import { bundleFromDir, parseBundle } from "./bundle.js";
+import { MAX_BUNDLE_BYTES, bundleFromDir, parseBundle } from "./bundle.js";
 import { EXIT, ExqError, fail } from "./errors.js";
 import { depositCommitmentOf, depositIdOf, eventHash, memoFor, newEvent, releaseContextOf, requestTextFor, signEvent, type EventBody, type Proof } from "./events.js";
 import { Journal } from "./journal.js";
@@ -83,7 +83,7 @@ export async function prepare(c: Ctx, fixtureDir: string, o: { baseline?: boolea
 }
 
 // ---------- shared helpers ----------
-function readCard(c: Ctx, address: string): RecipientCard | undefined {
+function readCard(c: Pick<Ctx, "exchange">, address: string): RecipientCard | undefined {
   if (!c.exchange) return undefined;
   const f = join(c.exchange, "cards", `${address}.json`);
   return existsSync(f) ? JSON.parse(readFileSync(f, "utf8")) as RecipientCard : undefined;
@@ -92,7 +92,7 @@ export function publishCard(c: Ctx, card: RecipientCard) {
   if (!c.exchange) return;
   atomicWrite(join(c.exchange, "cards", `${card.address}.json`), JSON.stringify(card, null, 2), 0o644);
 }
-async function resolveRecipient(c: Ctx, address: string) {
+async function resolveRecipient(c: Pick<Ctx, "chain" | "exchange">, address: string) {
   const kem = await c.chain.kemKey(address);
   if (!kem.registered || !kem.publicKey) return fail("EXQ-402", `KEM_KEY_NOT_REGISTERED: ${address} has no ML-KEM-1024 key on chain`, EXIT.AUTH);
   const pq = await c.chain.pqKey(address);
@@ -105,6 +105,47 @@ async function resolveRecipient(c: Ctx, address: string) {
   } catch (e) { return fail("EXQ-405", `recipient card refused: ${(e as Error).message}`, EXIT.AUTH); }
 }
 export const PURPOSE_DEPOSIT = "exeetqi-deposit-v1", PURPOSE_RELEASE = "exeetqi-release-v1";
+
+const PURPOSE_CUSTODY = "exeetqi-custody-v1";
+export const MAX_CUSTODY_ENVELOPE_BYTES = MAX_BUNDLE_BYTES + 4096;
+
+function parseCustodyBundle(bytes: Uint8Array) {
+  const parsed = parseBundle(bytes);
+  if (parsed.bundle.manifest.fixtureId !== "custody-only-v1" || !parsed.files.length) {
+    fail("EXQ-201", "expected a nonempty custody package", EXIT.VALIDATION);
+  }
+  return parsed;
+}
+
+/** Encrypt a portable custody package using a trustee card checked against Diana's current registries. */
+export async function sealCustody(
+  c: Pick<Ctx, "chain" | "exchange">,
+  bytes: Uint8Array,
+  address: string,
+) {
+  if (c.chain.chainId !== DEFAULT_CHAIN_ID || !/^qor1[023456789acdefghjklmnpqrstuvwxyz]{38}$/.test(address)) {
+    fail("EXQ-402", "choose a QoreChain Diana recipient", EXIT.VALIDATION);
+  }
+  const { contentDigest } = parseCustodyBundle(bytes);
+  const { recipient, kemFp, pqFp } = await resolveRecipient(c, address);
+  const envelope = seal({ chainId: c.chain.chainId, purpose: PURPOSE_CUSTODY, recipients: [recipient], plaintext: bytes });
+  return { envelope, contentDigest, kemFp, pqFp };
+}
+
+/** Decrypt and validate custody contents without extracting or executing the files. */
+export function openCustody(c: Pick<Ctx, "acct">, envelope: Uint8Array) {
+  if (envelope.length > MAX_CUSTODY_ENVELOPE_BYTES) fail("EXQ-201", "custody envelope exceeds the size limit", EXIT.VALIDATION);
+  for (let index = c.acct.kemIndex; index >= 0; index--) {
+    let bytes: Uint8Array;
+    try {
+      bytes = open({ chainId: DEFAULT_CHAIN_ID, purpose: PURPOSE_CUSTODY, envelope, keys: c.acct.sealKeys(index) });
+    } catch {
+      continue;
+    }
+    return { bytes, contentDigest: parseCustodyBundle(bytes).contentDigest };
+  }
+  return fail("EXQ-401", "this profile cannot open the custody envelope", EXIT.CRYPTO);
+}
 
 interface Payload { schema: "exeetqi.payload.v1"; bundle: unknown; depositSalt: string }
 function openPayload(c: Ctx, envelope: Uint8Array, purpose: string, aad: string): { bundleBytes: Uint8Array; salt: Uint8Array } {

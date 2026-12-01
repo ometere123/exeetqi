@@ -16,7 +16,7 @@
   "scripts": {
     "build": "npm run build -w @exeetqi/core && npm run build -w @exeetqi/report && npm run build -w exeetqi",
     "test": "vitest run",
-    "typecheck": "tsc -b",
+    "typecheck": "tsc -p packages/core && tsc -p packages/report && tsc -p packages/cli && npm run typecheck -w exeetqi-site",
     "build:site": "npm run build -w exeetqi-site"
   },
   "devDependencies": {

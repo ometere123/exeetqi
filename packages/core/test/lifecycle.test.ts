@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,7 +8,7 @@ import { Profile, caseStatus, deposit, importFrom, loadRoster, prepare, recover,
 import { signRecipientCard } from "@qorechain/qoreseal";
 import { CaseStore } from "../src/store.js";
 
-const FIXTURE = new URL("../../../fixtures/meridian", import.meta.url).pathname;
+const FIXTURE = fileURLToPath(new URL("../../../fixtures/meridian", import.meta.url));
 const PASS = "correct horse battery";
 const fakeClock = { now: () => Date.now() + clockSkew, sleep: async (ms: number) => { clockSkew += ms; } };
 let clockSkew = 0;

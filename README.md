@@ -1,5 +1,7 @@
 # Exeetqi
 
+The expansion branch adds a [QoreX connection preview and recipient-bound custody for your own files](docs/web/OPERATIONAL-EXPANSION.md).
+
 **Your software supplier fails. Can you still run the product, and can you prove it today?**
 Exeetqi lets an independent trustee *run* a vendor's encrypted recovery package, anchor the verdict on QoreChain, and later release it to the customer, who restores it. Anyone can verify the whole story with no keys.
 

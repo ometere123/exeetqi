@@ -17,3 +17,12 @@ packages/core/src/**/*.js
 packages/core/src/**/*.d.ts
 packages/cli/src/**/*.js
 site/.featured-tmp.html
+
+# Local handover and participant credentials
+/SECRET-KEYS/
+/exeetqi-home/
+RECOVERY-PHRASES.txt
+keystore.json
+.pass
+*.env
+.env.*

@@ -1,5 +1,7 @@
 # BUILD STATUS (release frozen)
 
+The results below describe the historical release. The expansion branch tracks its custody workflow and remaining web release gates in the [operational expansion checkpoint](docs/web/OPERATIONAL-EXPANSION.md).
+
 Deadline: 2026-12-02 23:59 UTC. Full detail, measurements and the exact release commit: [FINAL-RELEASE-REPORT.md](FINAL-RELEASE-REPORT.md) (section 7).
 
 ## Done and verified

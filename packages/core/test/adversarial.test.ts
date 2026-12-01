@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 // Adversarial regression tests for the final security review. Each test states the finding it investigates.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync, existsSync } from "node:fs";
@@ -12,7 +13,7 @@ import {
   trusteeTest, verifyDir, withLock, parseProof, prepareOp, type Ctx, type Roster, type Proof,
 } from "../src/index.js";
 
-const FIXTURE = new URL("../../../fixtures/meridian", import.meta.url).pathname;
+const FIXTURE = fileURLToPath(new URL("../../../fixtures/meridian", import.meta.url));
 const PASS = "correct horse battery";
 let tmp: string, chain: MockChain, V: Ctx, T: Ctx, C: Ctx, X: Ctx, roster: Roster, exd: string, dir: string;
 const code = async (f: () => Promise<unknown>) => { try { await f(); return "no error"; } catch (e) { return e instanceof ExqError ? e.code : String(e); } };
@@ -318,3 +319,20 @@ describe("R2 final precision review", () => {
   });
 });
 void existsSync;
+
+describe("custody packages", () => {
+  it("encrypts custom software to the registered trustee and rejects another profile or corrupted ciphertext", async () => {
+    const { bundleFromFiles, sealCustody, openCustody } = await import("../src/index.js");
+    const custom = bundleFromFiles([
+      { path: "index.html", data: Buffer.from("<h1>Stock room console</h1>") },
+      { path: "RECOVERY.md", data: Buffer.from("Serve the static files from a trusted host.") },
+    ], "custody-only-v1");
+    const { envelope, contentDigest } = await sealCustody(V, custom.bytes, T.acct.address);
+    expect(contentDigest).toBe(custom.contentDigest);
+    expect(Buffer.from(openCustody(T, envelope).bytes)).toEqual(Buffer.from(custom.bytes));
+    expect(() => openCustody(C, envelope)).toThrow(/cannot open/);
+    const last = envelope.length - 1;
+    envelope[last] = envelope[last]! ^ 1;
+    expect(() => openCustody(T, envelope)).toThrow(/cannot open/);
+  });
+});

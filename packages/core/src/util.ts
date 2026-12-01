@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, writeFileSync, openSync, fsyncSync, closeSync, existsSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync, openSync, fsyncSync, closeSync, rmSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import * as canon from "canonicalize";
 const canonicalize: (v: unknown) => string | undefined = ((canon as any).default ?? (canon as any).canonicalize ?? canon) as any;
@@ -29,10 +29,19 @@ export const jcsString = (value: unknown) => Buffer.from(jcs(value)).toString("u
 /** Write via temp file + fsync + atomic rename. Secrets use mode 0600. */
 export function atomicWrite(path: string, data: string | Uint8Array, mode = 0o600): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-  const tmp = `${path}.${process.pid}.${randomHex(4)}.tmp`;
-  writeFileSync(tmp, data, { mode });
-  const fd = openSync(tmp, "r"); fsyncSync(fd); closeSync(fd);
-  renameSync(tmp, path);
+  const tmp = `${path}.${randomUUID()}.tmp`;
+  const fd = openSync(tmp, "wx", mode);
+  try {
+    try {
+      writeFileSync(fd, data);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(tmp, path);
+  } finally {
+    rmSync(tmp, { force: true });
+  }
 }
 export const ensureDir = (p: string) => { if (!existsSync(p)) mkdirSync(p, { recursive: true, mode: 0o700 }); };
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

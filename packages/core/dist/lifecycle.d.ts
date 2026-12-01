@@ -1,5 +1,5 @@
 import { type RecipientCard } from "@qorechain/qoreseal";
-import type { Chain } from "./chain.js";
+import { type Chain } from "./chain.js";
 import { type Clock } from "./anchor.js";
 import { type EventBody, type Proof } from "./events.js";
 import { CaseStore, loadRoster, type Roster } from "./store.js";
@@ -37,6 +37,19 @@ export declare function prepare(c: Ctx, fixtureDir: string, o?: {
 }): Promise<Prepared>;
 export declare function publishCard(c: Ctx, card: RecipientCard): void;
 export declare const PURPOSE_DEPOSIT = "exeetqi-deposit-v1", PURPOSE_RELEASE = "exeetqi-release-v1";
+export declare const MAX_CUSTODY_ENVELOPE_BYTES: number;
+/** Encrypt a portable custody package using a trustee card checked against Diana's current registries. */
+export declare function sealCustody(c: Pick<Ctx, "chain" | "exchange">, bytes: Uint8Array, address: string): Promise<{
+    envelope: Uint8Array<ArrayBufferLike>;
+    contentDigest: string;
+    kemFp: string;
+    pqFp: string;
+}>;
+/** Decrypt and validate custody contents without extracting or executing the files. */
+export declare function openCustody(c: Pick<Ctx, "acct">, envelope: Uint8Array): {
+    bytes: Uint8Array<ArrayBufferLike>;
+    contentDigest: string;
+};
 export declare function deposit(c: Ctx, o: {
     bundlePath: string;
     caseId: string;

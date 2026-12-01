@@ -50,6 +50,7 @@ export async function runPinnedFixture(files) {
     const dir = mkdtempSync(join(tmpdir(), "exq-run-"));
     const checks = [];
     let child;
+    let closed;
     try {
         for (const f of files) {
             const p = join(dir, f.path);
@@ -63,7 +64,9 @@ export async function runPinnedFixture(files) {
             env: { PORT: String(port), PATH: "", HOME: dir, NODE_OPTIONS: "" },
         });
         let exited = false;
-        child.on("exit", () => { exited = true; });
+        closed = new Promise((resolve) => child.once("close", () => resolve()));
+        child.once("error", () => { exited = true; });
+        child.once("exit", () => { exited = true; });
         const deadline = t0 + TOTAL_TIMEOUT_MS;
         const get = async (path) => {
             const ctl = new AbortController();
@@ -107,9 +110,9 @@ export async function runPinnedFixture(files) {
         return { passed: checks.every((c) => c.passed), checks, ms: Date.now() - t0 };
     }
     finally {
-        if (child && child.exitCode === null) {
+        if (child?.pid && child.exitCode === null && child.signalCode === null)
             child.kill("SIGKILL");
-        }
-        rmSync(dir, { recursive: true, force: true });
+        await closed;
+        rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
     }
 }

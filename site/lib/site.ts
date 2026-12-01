@@ -8,4 +8,5 @@ export const NAV = [
   { n: "05", href: "/reproduce/", label: "Reproduce", desktop: true },
   { n: "06", href: "/downloads/", label: "Downloads", desktop: true },
   { n: "07", href: "/limits/", label: "Limits", desktop: true },
+  { n: "08", href: "/workspace/", label: "Workspace", desktop: true },
 ] as const;

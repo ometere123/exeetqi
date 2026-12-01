@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { createInterface } from "node:readline";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import {
-  EXIT, ExqError, Journal, Profile, RestChain, ROLE_FLAG, caseStatus, caseStore, defaultHome, deposit, exportCase, importFrom, loadRoster, prepare, publishCard,
+  DEFAULT_CHAIN_ID, DEFAULT_REST, MAX_BUNDLE_BYTES, MAX_CUSTODY_ENVELOPE_BYTES, openCustody, parseBundle, sealCustody, EXIT, ExqError, Journal, Profile, RestChain, ROLE_FLAG, caseStatus, caseStore, bundleFromDir, defaultHome, deposit, exportCase, importFrom, loadRoster, prepare, publishCard,
   recover, register, release, request, resumeOp, trusteeTest, verifyDir, eventHash, describeOps, fingerprintOf, type Ctx, type Role,
 } from "@exeetqi/core";
 import { renderProofHtml } from "@exeetqi/report";
@@ -65,6 +65,81 @@ program.command("register").description("register ML-DSA-87 then ML-KEM-1024 key
   out(`registered: ML-DSA-87 ${reg.pqRegistered ? "yes" : "NO"} (tx ${reg.pqTx ?? "already registered"}), ML-KEM-1024 ${reg.kemRegistered ? "yes" : "NO"} (tx ${reg.kemTx ?? "already registered"})`, reg);
   if (!reg.pqRegistered || !reg.kemRegistered) throw new ExqError("EXQ-102", "registration did not complete", EXIT.CHAIN);
 });
+program.command("pack").description("prepare user-supplied files for local custody without executing them")
+  .requiredOption("--input <dir>", "directory containing recovery materials")
+  .requiredOption("--out <file>", "new local file for the plaintext recovery package")
+  .action((o: { input: string; out: string }) => {
+    const { bundle, bytes, contentDigest } = bundleFromDir(resolve(o.input), "custody-only-v1");
+    if (!bundle.files.length) throw new ExqError("EXQ-201", "choose a directory containing recovery files", EXIT.VALIDATION);
+    const destination = resolve(o.out);
+    writeFileSync(destination, bytes, { flag: "wx", mode: 0o600 });
+    out(`Packaged ${bundle.files.length} files with digest ${contentDigest}. Restoration has not been tested.`,
+      { path: destination, contentDigest, files: bundle.files.length, restoration: "not-tested" });
+  });
+function readBoundedFile(path: string, limit: number): Uint8Array {
+  const fd = openSync(path, "r");
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.size > limit) {
+      throw new ExqError("EXQ-201", "choose a regular file within the package size limit", EXIT.VALIDATION);
+    }
+    const bytes = Buffer.alloc(info.size + 1);
+    let size = 0;
+    while (size < bytes.length) {
+      const count = readSync(fd, bytes, size, bytes.length - size, null);
+      if (count === 0) break;
+      size += count;
+    }
+    if (size !== info.size) throw new ExqError("EXQ-201", "input file changed while reading", EXIT.VALIDATION);
+    return bytes.subarray(0, size);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+program.command("seal-package").description("encrypt a custody package for one registered Diana recipient")
+  .requiredOption("--bundle <file>").requiredOption("--recipient <address>").requiredOption("--out <file>")
+  .action(async (o: { bundle: string; recipient: string; out: string }) => {
+    const result = await sealCustody(
+      { chain: new RestChain(DEFAULT_REST, DEFAULT_CHAIN_ID), exchange: exchangeDir() },
+      readBoundedFile(o.bundle, MAX_BUNDLE_BYTES),
+      o.recipient,
+    );
+    const destination = resolve(o.out);
+    writeFileSync(destination, result.envelope, { flag: "wx", mode: 0o600 });
+    const { contentDigest, kemFp, pqFp } = result;
+    out(`Encrypted for ${o.recipient} and saved to ${destination}. Restoration has not been tested.`,
+      { path: destination, recipient: o.recipient, contentDigest, kemFingerprint: kemFp, pqFingerprint: pqFp });
+  });
+
+program.command("open-package").description("decrypt and validate a custody package without running its contents")
+  .requiredOption("--envelope <file>").requiredOption("--out <file>")
+  .action(async (o: { envelope: string; out: string }) => {
+    const profile = new Profile(resolve(g().home ?? defaultHome()), role());
+    const payload = readBoundedFile(o.envelope, MAX_CUSTODY_ENVELOPE_BYTES);
+    const result = openCustody({ acct: profile.unlock(await passphrase()) }, payload);
+    const destination = resolve(o.out);
+    writeFileSync(destination, result.bytes, { flag: "wx", mode: 0o600 });
+    out(`Package integrity validated. Plaintext saved to ${destination}. Restoration has not been tested.`,
+      { path: destination, contentDigest: result.contentDigest, restoration: "not-tested" });
+  });
+program.command("unpack").description("validate and extract the recovery files to a new local directory")
+  .requiredOption("--bundle <file>").requiredOption("--out <dir>")
+  .action((o: { bundle: string; out: string }) => {
+    const { bundle, files, contentDigest } = parseBundle(readBoundedFile(o.bundle, MAX_BUNDLE_BYTES));
+    if (bundle.manifest.fixtureId !== "custody-only-v1" || !files.length) {
+      throw new ExqError("EXQ-201", "expected a nonempty custody package", EXIT.VALIDATION);
+    }
+    const destination = resolve(o.out);
+    mkdirSync(destination, { mode: 0o700 });
+    for (const file of files) {
+      const path = join(destination, ...file.path.split("/"));
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+      writeFileSync(path, file.data, { flag: "wx", mode: 0o600 });
+    }
+    out(`Extracted ${files.length} validated files to ${destination}. Restoration has not been tested.`,
+      { path: destination, contentDigest, files: files.length, restoration: "not-tested" });
+  });
 program.command("prepare").description("build the canonical bundle from the pinned fixture and run the local smoke test").requiredOption("--fixture <dir>").option("--baseline", "comparison case: the pinned fixture with a required file removed (the trustee rejects it before execution)").action(async (o: any) => {
   const c = await ctx("vendor"); const r = await prepare(c, resolve(o.fixture), { baseline: !!o.baseline });
   out(`bundle ${r.bytes} bytes\ncontentDigest ${r.contentDigest}\n${r.smoke.passed ? `smoke test passed in ${r.smoke.ms} ms` : "BASELINE: the pinned fixture with a required file removed (no smoke test possible)"}\nbundle: ${r.bundlePath}`, r);

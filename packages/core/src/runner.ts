@@ -54,6 +54,7 @@ export async function runPinnedFixture(files: { path: string; data: Uint8Array }
   const dir = mkdtempSync(join(tmpdir(), "exq-run-"));
   const checks: RunCheck[] = [];
   let child: ReturnType<typeof spawn> | undefined;
+  let closed: Promise<void> | undefined;
   try {
     for (const f of files) { const p = join(dir, f.path); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, f.data); chmodSync(p, 0o600); }
     const port = await freePort();
@@ -61,7 +62,10 @@ export async function runPinnedFixture(files: { path: string; data: Uint8Array }
       cwd: dir, shell: false, stdio: ["ignore", "ignore", "ignore"],
       env: { PORT: String(port), PATH: "", HOME: dir, NODE_OPTIONS: "" },
     });
-    let exited = false; child.on("exit", () => { exited = true; });
+    let exited = false;
+    closed = new Promise((resolve) => child!.once("close", () => resolve()));
+    child.once("error", () => { exited = true; });
+    child.once("exit", () => { exited = true; });
     const deadline = t0 + TOTAL_TIMEOUT_MS;
     const get = async (path: string) => {
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 5000);
@@ -82,7 +86,8 @@ export async function runPinnedFixture(files: { path: string; data: Uint8Array }
     }
     return { passed: checks.every((c) => c.passed), checks, ms: Date.now() - t0 };
   } finally {
-    if (child && child.exitCode === null) { child.kill("SIGKILL"); }
-    rmSync(dir, { recursive: true, force: true });
+    if (child?.pid && child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    await closed;
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   }
 }

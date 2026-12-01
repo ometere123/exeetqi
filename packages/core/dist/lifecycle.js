@@ -2,8 +2,9 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, chmodSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { open, parseEnvelope, seal, verifyRecipientCard } from "@qorechain/qoreseal";
+import { DEFAULT_CHAIN_ID } from "./chain.js";
 import { driveOp, prepareOp, realClock } from "./anchor.js";
-import { bundleFromDir, parseBundle } from "./bundle.js";
+import { MAX_BUNDLE_BYTES, bundleFromDir, parseBundle } from "./bundle.js";
 import { EXIT, ExqError, fail } from "./errors.js";
 import { depositCommitmentOf, depositIdOf, eventHash, memoFor, newEvent, releaseContextOf, requestTextFor, signEvent } from "./events.js";
 import { Journal } from "./journal.js";
@@ -129,6 +130,41 @@ async function resolveRecipient(c, address) {
     }
 }
 export const PURPOSE_DEPOSIT = "exeetqi-deposit-v1", PURPOSE_RELEASE = "exeetqi-release-v1";
+const PURPOSE_CUSTODY = "exeetqi-custody-v1";
+export const MAX_CUSTODY_ENVELOPE_BYTES = MAX_BUNDLE_BYTES + 4096;
+function parseCustodyBundle(bytes) {
+    const parsed = parseBundle(bytes);
+    if (parsed.bundle.manifest.fixtureId !== "custody-only-v1" || !parsed.files.length) {
+        fail("EXQ-201", "expected a nonempty custody package", EXIT.VALIDATION);
+    }
+    return parsed;
+}
+/** Encrypt a portable custody package using a trustee card checked against Diana's current registries. */
+export async function sealCustody(c, bytes, address) {
+    if (c.chain.chainId !== DEFAULT_CHAIN_ID || !/^qor1[023456789acdefghjklmnpqrstuvwxyz]{38}$/.test(address)) {
+        fail("EXQ-402", "choose a QoreChain Diana recipient", EXIT.VALIDATION);
+    }
+    const { contentDigest } = parseCustodyBundle(bytes);
+    const { recipient, kemFp, pqFp } = await resolveRecipient(c, address);
+    const envelope = seal({ chainId: c.chain.chainId, purpose: PURPOSE_CUSTODY, recipients: [recipient], plaintext: bytes });
+    return { envelope, contentDigest, kemFp, pqFp };
+}
+/** Decrypt and validate custody contents without extracting or executing the files. */
+export function openCustody(c, envelope) {
+    if (envelope.length > MAX_CUSTODY_ENVELOPE_BYTES)
+        fail("EXQ-201", "custody envelope exceeds the size limit", EXIT.VALIDATION);
+    for (let index = c.acct.kemIndex; index >= 0; index--) {
+        let bytes;
+        try {
+            bytes = open({ chainId: DEFAULT_CHAIN_ID, purpose: PURPOSE_CUSTODY, envelope, keys: c.acct.sealKeys(index) });
+        }
+        catch {
+            continue;
+        }
+        return { bytes, contentDigest: parseCustodyBundle(bytes).contentDigest };
+    }
+    return fail("EXQ-401", "this profile cannot open the custody envelope", EXIT.CRYPTO);
+}
 function openPayload(c, envelope, purpose, aad) {
     let pt;
     for (let i = c.acct.kemIndex; i >= 0 && !pt; i--) {

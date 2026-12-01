@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdirSync, renameSync, writeFileSync, openSync, fsyncSync, closeSync, existsSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync, openSync, fsyncSync, closeSync, rmSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import * as canon from "canonicalize";
 const canonicalize = (canon.default ?? canon.canonicalize ?? canon);
@@ -28,12 +28,21 @@ export const jcsString = (value) => Buffer.from(jcs(value)).toString("utf8");
 /** Write via temp file + fsync + atomic rename. Secrets use mode 0600. */
 export function atomicWrite(path, data, mode = 0o600) {
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    const tmp = `${path}.${process.pid}.${randomHex(4)}.tmp`;
-    writeFileSync(tmp, data, { mode });
-    const fd = openSync(tmp, "r");
-    fsyncSync(fd);
-    closeSync(fd);
-    renameSync(tmp, path);
+    const tmp = `${path}.${randomUUID()}.tmp`;
+    const fd = openSync(tmp, "wx", mode);
+    try {
+        try {
+            writeFileSync(fd, data);
+            fsyncSync(fd);
+        }
+        finally {
+            closeSync(fd);
+        }
+        renameSync(tmp, path);
+    }
+    finally {
+        rmSync(tmp, { force: true });
+    }
 }
 export const ensureDir = (p) => { if (!existsSync(p))
     mkdirSync(p, { recursive: true, mode: 0o700 }); };
