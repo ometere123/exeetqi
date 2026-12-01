@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const REPORT_SCHEMA_VERSION = "exeetqi.report.v1" as const;
 /** Explorer links must be https on one of these hosts. */
-export const ALLOWED_EXPLORER_HOSTS = ["explore.qore.network", "dashboard.qorechain.io"] as const;
+export const ALLOWED_EXPLORER_HOSTS = ["explore.qore.network"] as const;
 
 const hex64 = z.string().regex(/^[0-9a-f]{64}$/, "expected 64 lowercase hex characters");
 const txHash = z.string().regex(/^[0-9A-Fa-f]{64}$/, "expected 64 hex characters");
@@ -14,7 +14,8 @@ export function isSafeExplorerUrl(u: string): boolean {
   try {
     const url = new URL(u);
     return url.protocol === "https:" && !url.username && !url.password && url.port === "" &&
-      (ALLOWED_EXPLORER_HOSTS as readonly string[]).includes(url.hostname);
+      (ALLOWED_EXPLORER_HOSTS as readonly string[]).includes(url.hostname) &&
+      url.pathname.startsWith("/tx/") && /^[0-9A-Fa-f]{64}$/.test(url.pathname.slice(4));
   } catch { return false; }
 }
 

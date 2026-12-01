@@ -1,6 +1,6 @@
 {
   "schema": "exeetqi.report.v1",
-  "generatedAt": "2026-12-01T17:50:10.401Z",
+  "generatedAt": "2026-12-01T18:08:45.164Z",
   "mode": "live",
   "verifier": {
     "version": "exeetqi-verifier/0.2.0",
@@ -162,7 +162,7 @@
       "txHash": "FE5E11F579005995C1CA24B5A5715A25BD8D097CF21662D910345B9FB86B2C3A",
       "height": 11097186,
       "confirmedAt": "2026-12-01T16:28:43.000Z",
-      "explorerUrl": "https://dashboard.qorechain.io/explorer/tx/FE5E11F579005995C1CA24B5A5715A25BD8D097CF21662D910345B9FB86B2C3A",
+      "explorerUrl": "https://explore.qore.network/tx/FE5E11F579005995C1CA24B5A5715A25BD8D097CF21662D910345B9FB86B2C3A?network=testnet",
       "result": null,
       "contentDigest": "3408d3b130c6a2d48b24b013d0899b894d27d6417e096bf8ebe7a6761ea2de39",
       "depositCommitment": "f6c186ad76e25a58bc0748e73897120be2995b9fe0db0deea98ffa867ebd617f",
@@ -176,7 +176,7 @@
       "txHash": "BE6C12C509C9FCA0785BE21D8727F3499CAFD21AB412D20152129F7F6F8CBFC3",
       "height": 11097189,
       "confirmedAt": "2026-12-01T16:28:47.000Z",
-      "explorerUrl": "https://dashboard.qorechain.io/explorer/tx/BE6C12C509C9FCA0785BE21D8727F3499CAFD21AB412D20152129F7F6F8CBFC3",
+      "explorerUrl": "https://explore.qore.network/tx/BE6C12C509C9FCA0785BE21D8727F3499CAFD21AB412D20152129F7F6F8CBFC3?network=testnet",
       "result": "FAIL",
       "contentDigest": "3408d3b130c6a2d48b24b013d0899b894d27d6417e096bf8ebe7a6761ea2de39",
       "depositCommitment": "f6c186ad76e25a58bc0748e73897120be2995b9fe0db0deea98ffa867ebd617f",

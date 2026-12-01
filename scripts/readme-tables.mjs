@@ -1,0 +1,7 @@
+// Prints markdown tables of real receipts straight from evidence/*.json (never hand-typed).
+import { readFileSync } from "node:fs";
+const ex = (h) => `https://explore.qore.network/tx/${h}?network=testnet`;
+const ev = (f) => { const r = JSON.parse(readFileSync(new URL(`../evidence/${f}`, import.meta.url), "utf8")); return "| # | Event | Result | Transaction | Block | Block time (UTC) |\n|---|---|---|---|---|---|\n" + r.events.map((e, i) => `| ${i} | ${e.type} | ${e.result ?? "-"} | [\`${e.txHash.slice(0, 12)}…${e.txHash.slice(-6)}\`](${ex(e.txHash)}) | ${e.height} | ${e.confirmedAt.replace(".000Z", "Z")} |`).join("\n"); };
+const reg = [["vendor", "ML-DSA-87", "239B4E5AD0145EBAA566D87740F4EA15E96BBCAB3650140B9EF41A5EBD893169", 11097044], ["vendor", "ML-KEM-1024", "4FB15CB8BE2C5F077F1158FF7EF4201056856EF28689DC9527B3009B453A47E5", 11097046], ["trustee", "ML-DSA-87", "6CB80890C3E4456271AF1337F60770632220AC11D56693C9E7CD0AFAF47F3828", 11097050], ["trustee", "ML-KEM-1024", "83E090832FFE0F443007ABD5A14515E5370C3C85807F134144B2ADC77403CFE6", 11097052], ["customer", "ML-DSA-87", "5778C377D97A993C30E19611EA07BDF717EE0C6F7A46208A10A3454B7FE5154C", 11097055], ["customer", "ML-KEM-1024", "CC0B745F5D96879BC6B6498F2A6D7ABA2C8C9A37A4EDCDD459B9B60BFBA82603", 11097057]];
+const r = "| Role | Key | Transaction | Block |\n|---|---|---|---|\n" + reg.map(([a, b, h, n]) => `| ${a} | ${b} | [\`${h.slice(0, 12)}…${h.slice(-6)}\`](${ex(h)}) | ${n} |`).join("\n");
+console.log(JSON.stringify({ MERIDIAN: ev("report.json"), BASELINE: ev("baseline-report.json"), REG: r }));

@@ -12,7 +12,8 @@ import { ACTOR_ROLE, MAX_CASE_ENTRIES, MAX_PROOF_BYTES, checkTransition, decodeE
 import { fingerprintOf } from "./vault.js";
 import { sha256Hex, unb64 } from "./util.js";
 export const VERIFIER_VERSION = "exeetqi-verifier/0.2.0";
-export const EXPLORER_TX = "https://dashboard.qorechain.io/explorer/tx/";
+/** The QoreChain explorer's testnet view of a transaction (the default view is mainnet, which cannot find testnet hashes). */
+export const explorerTxUrl = (hash) => `https://explore.qore.network/tx/${hash}?network=testnet`;
 const pass = (id, label, detail) => ({ id, label, state: "pass", ...(detail ? { detail } : {}) });
 const skip = (id, label, detail) => ({ id, label, state: "skipped", detail });
 const bad = (id, label, expected, actual, detail) => ({ id, label, state: "fail", expected, actual, ...(detail ? { detail } : {}) });
@@ -215,7 +216,7 @@ export async function verifyDir(o) {
         return {
             type: e.type, actor: e.actor, eventHash: eventHash(e), prevEventHash: e.prevEventHash,
             txHash: a?.txHash ?? null, height: a?.height ?? null, confirmedAt: at ? new Date(at).toISOString() : null,
-            explorerUrl: a ? EXPLORER_TX + a.txHash : null, result: e.result, contentDigest: e.contentDigest, depositCommitment: e.depositCommitment,
+            explorerUrl: a ? explorerTxUrl(a.txHash) : null, result: e.result, contentDigest: e.contentDigest, depositCommitment: e.depositCommitment,
             anchorState: a ? "CONFIRMED" : "PREPARED",
         };
     });

@@ -6,8 +6,11 @@ export interface CasePanel { id: string; label: string; sub: string; content: Re
 /** Radix Tabs (keyboard arrows, roving focus, aria) with the Exeetqi look. Deep-linkable via #case-id. */
 export function CaseTabs({ panels }: { panels: CasePanel[] }) {
   const [value, setValue] = useState(panels[0]!.id);
-  useEffect(() => { const h = location.hash.replace("#", ""); const p = panels.find((x) => h === x.id || h.startsWith(x.id + "-")); if (p) setValue(p.id); }, [panels]);
-  useEffect(() => { const f = () => { const h = location.hash.replace("#", ""); const p = panels.find((x) => h === x.id || h.startsWith(x.id + "-")); if (p) setValue(p.id); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, [panels]);
+  useEffect(() => {
+    // Deep links (#case-id or #case-id-ev-N): show the right case, then scroll the target into view once it is rendered.
+    const sync = () => { const h = location.hash.replace("#", ""); const p = panels.find((x) => h === x.id || h.startsWith(x.id + "-")); if (!p) return; setValue(p.id); setTimeout(() => document.getElementById(h)?.scrollIntoView({ block: "start" }), 60); };
+    sync(); window.addEventListener("hashchange", sync); return () => window.removeEventListener("hashchange", sync);
+  }, [panels]);
   return (
     <Tabs.Root value={value} onValueChange={(v) => { setValue(v); history.replaceState(null, "", `#${v}`); }}>
       <Tabs.List aria-label="Evidence case" className="grid border-2 border-ink sm:grid-cols-2">
@@ -18,7 +21,7 @@ export function CaseTabs({ panels }: { panels: CasePanel[] }) {
             <span className="mono block text-[11px] opacity-80">{p.sub}</span>
           </Tabs.Trigger>))}
       </Tabs.List>
-      {panels.map((p) => (<Tabs.Content key={p.id} value={p.id} className="pt-10 focus-visible:outline-offset-8">{p.content}</Tabs.Content>))}
+      {panels.map((p) => (<Tabs.Content key={p.id} value={p.id} className="pt-10 focus-visible:outline-offset-8"><div id={p.id}>{p.content}</div></Tabs.Content>))}
     </Tabs.Root>
   );
 }

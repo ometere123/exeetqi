@@ -16,7 +16,7 @@ function chain(spec, opts = {}) {
     const ok = (s.anchorState ?? "CONFIRMED") === "CONFIRMED";
     const tx = s.anchorState === "PREPARED" ? null : sha("tx:" + i).toUpperCase();
     events.push({ type: s.type, actor: A[s.by], eventHash, prevEventHash: prev, txHash: tx, height: ok ? 41800 + i * 3 : null,
-      confirmedAt: ok ? `2026-12-01T10:0${i}:00Z` : null, explorerUrl: tx ? `https://dashboard.qorechain.io/explorer/tx/${tx}` : null, result: s.result ?? null,
+      confirmedAt: ok ? `2026-12-01T10:0${i}:00Z` : null, explorerUrl: tx ? `https://explore.qore.network/tx/${tx}?network=testnet` : null, result: s.result ?? null,
       contentDigest: s.digest === undefined ? contentDigest : s.digest, depositCommitment: s.type === "DEPOSIT" ? depositCommitment : null, anchorState: s.anchorState ?? "CONFIRMED" });
     prev = eventHash;
   });

@@ -1,7 +1,7 @@
 import { z } from "zod";
 export declare const REPORT_SCHEMA_VERSION: "exeetqi.report.v1";
 /** Explorer links must be https on one of these hosts. */
-export declare const ALLOWED_EXPLORER_HOSTS: readonly ["explore.qore.network", "dashboard.qorechain.io"];
+export declare const ALLOWED_EXPLORER_HOSTS: readonly ["explore.qore.network"];
 export declare function isSafeExplorerUrl(u: string): boolean;
 export declare const CheckSchema: z.ZodEffects<z.ZodObject<{
     id: z.ZodString;

@@ -13,3 +13,6 @@ site/next-env.d.ts
 /report.json
 /restored/
 demo-exchange/
+packages/core/src/**/*.js
+packages/core/src/**/*.d.ts
+packages/cli/src/**/*.js

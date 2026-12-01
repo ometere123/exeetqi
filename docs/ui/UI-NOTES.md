@@ -5,7 +5,7 @@ One shared contract: `packages/core/src/contract.ts` (exported as `@exeetqi/core
 - `events[].confirmedAt` (ISO block time, null until confirmed); `mode:"fixture"` needs `fixtureLabel`.
 - Checks are `{id,label,state:"pass"|"fail"|"skipped",expected?,actual?,detail?}`; `fail` needs expected and actual.
 - Rejected as contradictory: a positive state (VALID/VERIFIED/ATTESTED/REPRODUCED) with a failed or skipped check or with no checks; FAIL with no failed check; VERIFIED d2/d3 while `chainChecked=false`; VERIFIED d3 while any event is not CONFIRMED; VERIFIED d2 with an actor outside the roster; ATTESTED without a TEST PASS; REPRODUCED/anything but NOT RUN d5 while `reproduceRun=false`; a broken prev-link while d1 is VALID; CONFIRMED without txHash/height/confirmedAt/explorerUrl; wrong result for the event type.
-- `explorerUrl` must be https, no credentials or port, host in `explore.qore.network`, `dashboard.qorechain.io`.
+- `explorerUrl` must be https, no credentials or port, host `explore.qore.network`, path `/tx/<64 hex>`.
 
 ## Decisions and conflicts
 - Git author: owner chose `PAPITO <45469370+ometere123@users.noreply.github.com>`; no attribution trailers anywhere.

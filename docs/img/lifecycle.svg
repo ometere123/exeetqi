@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-labelledby="t d" font-family="Archivo, Helvetica, Arial, sans-serif">
+<title id="t">Exeetqi lifecycle: deposit, independent test, request, release, recover</title>
+<desc id="d">Vendor deposits an encrypted package. The trustee independently tests the exact deposit and anchors PASS or FAIL. The customer requests release against a PASS. The trustee releases manually and re-encrypts to the customer. The customer restores with the original service stopped. Every step is anchored on QoreChain.</desc>
+<rect width="1200" height="520" fill="#E7E5DF"/>
+<g font-family="Martian Mono, Menlo, monospace" font-size="12" letter-spacing="1" fill="#0D0D0C" font-weight="700">
+<g stroke="#0D0D0C" stroke-width="2" fill="#F4F3EF"><rect x="60" y="20" width="150" height="44"/><rect x="260" y="20" width="150" height="44"/><rect x="460" y="20" width="150" height="44"/><rect x="660" y="20" width="150" height="44"/><rect x="900" y="20" width="240" height="44" fill="#1B1B19"/></g>
+<text x="135" y="48" text-anchor="middle">VENDOR</text><text x="335" y="48" text-anchor="middle">TRUSTEE</text><text x="535" y="48" text-anchor="middle">CUSTOMER</text><text x="735" y="48" text-anchor="middle">EXCHANGE</text><text x="1020" y="48" text-anchor="middle" fill="#F4F3EF">QORECHAIN DIANA</text></g>
+<g stroke="#B8B5AB" stroke-width="2" stroke-dasharray="4 6"><path d="M135 64V500M335 64V500M535 64V500M735 64V500M1020 64V500"/></g>
+<g font-size="14" fill="#0D0D0C">
+<g font-weight="700" font-family="Martian Mono, Menlo, monospace" font-size="12" fill="#4A4A45"><text x="8" y="110">01</text><text x="8" y="170">02</text><text x="8" y="230">03</text><text x="8" y="290">04</text><text x="8" y="350">05</text><text x="8" y="410">06</text><text x="8" y="470">07</text></g>
+<text x="145" y="104">pack bundle, local smoke test, seal to trustee</text><path d="M135 114H735" stroke="#0D0D0C" stroke-width="2"/>
+<text x="145" y="164" font-weight="700">DEPOSIT event, anchored</text><path d="M135 174H1020" stroke="#0D0D0C" stroke-width="2"/>
+<text x="345" y="224">open, recompute digest and commitment, run pinned fixture</text><path d="M335 234H1020" stroke="#0D0D0C" stroke-width="2"/>
+<text x="345" y="258" font-weight="700">TEST PASS / FAIL anchored (names digest, commitment, test spec)</text>
+<text x="545" y="284">signed request naming the PASS</text><path d="M535 294H1020" stroke="#0D0D0C" stroke-width="2"/>
+<text x="345" y="344">manual review, re-open, re-seal to the customer's registered key</text><path d="M335 354H1020" stroke="#0D0D0C" stroke-width="2"/>
+<text x="345" y="378" font-weight="700">RELEASE APPROVE (or DECLINE: terminal)</text>
+<text x="545" y="404">open, restore, original service STOPPED</text><path d="M535 414H1020" stroke="#0D0D0C" stroke-width="2"/>
+<text x="545" y="464" font-weight="700">RECOVER PASS anchored, then anyone verifies: five dimensions</text><path d="M535 474H1020" stroke="#0D0D0C" stroke-width="2"/></g>
+<g fill="#C8300B" font-family="Martian Mono, Menlo, monospace" font-size="11" font-weight="700"><text x="1010" y="500" text-anchor="end" fill="#4A4A45">baseline: intact bundle, TEST FAIL at step 03 -&gt; no request possible</text></g>
+</svg>

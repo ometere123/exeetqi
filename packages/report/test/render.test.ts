@@ -89,7 +89,7 @@ describe("contract: contradictions and unsafe input are rejected", () => {
   it("actor outside the pinned roster while d2 VERIFIED", () => expectBad((r) => { r.roster.pop(); }, /not in the pinned roster/));
   it("ATTESTED without a TEST PASS", () => expectBad((r) => { r.events[1].result = "FAIL"; }, /d4 is ATTESTED but no TEST/));
   it("wrong result for event type", () => expectBad((r) => { r.events[0].result = "PASS"; }, /not valid for DEPOSIT/));
-  it.each(["http://dashboard.qorechain.io/explorer/tx/AA", "https://evil.example/tx/AA", "javascript:alert(1)", "https://dashboard.qorechain.io@evil.example/x", "https://dashboard.qorechain.io:8443/x"])("unsafe explorer url %s", (u) =>
+  it.each(["http://explore.qore.network/tx/AA", "https://evil.example/tx/AA", "javascript:alert(1)", "https://explore.qore.network@evil.example/x", "https://explore.qore.network:8443/tx/" + "A".repeat(64), "https://explore.qore.network/other/" + "A".repeat(64), "https://dashboard.qorechain.io/explorer/tx/" + "A".repeat(64)])("unsafe explorer url %s", (u) =>
     expectBad((r) => { r.events[0].explorerUrl = u; }, /explorer/));
   it("shows the confirmed block time", () => expect(renderProofHtml(fx("all-pass"))).toContain("2026-12-01T10:00:00Z"));
 });

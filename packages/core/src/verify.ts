@@ -14,7 +14,8 @@ import { fingerprintOf } from "./vault.js";
 import { sha256Hex, unb64 } from "./util.js";
 
 export const VERIFIER_VERSION = "exeetqi-verifier/0.2.0";
-export const EXPLORER_TX = "https://dashboard.qorechain.io/explorer/tx/";
+/** The QoreChain explorer's testnet view of a transaction (the default view is mainnet, which cannot find testnet hashes). */
+export const explorerTxUrl = (hash: string) => `https://explore.qore.network/tx/${hash}?network=testnet`;
 
 export interface VerifyOptions { dir: string; roster: Roster; chain?: Chain; reproduceFixtureDir?: string; now?: Date }
 export interface VerifyOutcome { report: Report; exitCode: number }
@@ -164,7 +165,7 @@ export async function verifyDir(o: VerifyOptions): Promise<VerifyOutcome> {
     return {
       type: e.type, actor: e.actor, eventHash: eventHash(e), prevEventHash: e.prevEventHash,
       txHash: a?.txHash ?? null, height: a?.height ?? null, confirmedAt: at ? new Date(at).toISOString() : null,
-      explorerUrl: a ? EXPLORER_TX + a.txHash : null, result: e.result, contentDigest: e.contentDigest, depositCommitment: e.depositCommitment,
+      explorerUrl: a ? explorerTxUrl(a.txHash) : null, result: e.result, contentDigest: e.contentDigest, depositCommitment: e.depositCommitment,
       anchorState: a ? "CONFIRMED" : "PREPARED",
     };
   });

@@ -3,7 +3,7 @@ import { short } from "@/lib/format";
 import { Reveal } from "@/components/reveal";
 
 /** The anchored events as a ruled index. Built only from the report: node = anchor state, nothing is invented. */
-export function ChainStrip({ report }: { report: Report }) {
+export function ChainStrip({ report, caseId = "meridian-demo" }: { report: Report; caseId?: string }) {
   const role = (a: string) => report.roster.find((p) => p.address === a)?.role ?? "unlisted";
   return (
     <Reveal as="ol" className="grid border-t-2 border-ink md:grid-flow-col md:auto-cols-fr md:border-t-0">
@@ -18,7 +18,7 @@ export function ChainStrip({ report }: { report: Report }) {
             <p className="label mt-0.5 text-[11px]">{e.result ?? "recorded"}</p>
             <p className="mono mt-2 text-[11px] text-ink-2">{ok ? `block ${e.height}` : e.anchorState.toLowerCase()}</p>
             {e.txHash && <p className="mono break-all text-[11px] text-ink-2">tx {short(e.txHash)}</p>}
-            <a href={`/evidence/#ev-${i}`} className="label mt-1 inline-flex min-h-11 items-center text-[11px]">Receipt<span className="sr-only"> for event {i}</span> →</a>
+            <a href={`/evidence/#${caseId}-ev-${i}`} className="label mt-1 inline-flex min-h-11 items-center text-[11px]">Receipt<span className="sr-only"> for event {i}</span> →</a>
           </li>);
       })}
     </Reveal>

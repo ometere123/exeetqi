@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" role="img" aria-labelledby="t d" font-family="Archivo, Helvetica, Arial, sans-serif">
+<title id="t">Exeetqi architecture: three trust zones</title>
+<desc id="d">Zone 1: participant machines hold keys and plaintext (vendor, trustee, customer CLIs with exeetqi-core). Zone 2: an exchange folder holds only ciphertext envelopes, signed events and recipient cards. Zone 3: QoreChain testnet holds the ML-DSA and ML-KEM registries and one hybrid-signed anchor transaction per event.</desc>
+<rect width="1200" height="560" fill="#E7E5DF"/>
+<g stroke="#0D0D0C" stroke-width="2" fill="none">
+<rect x="24" y="48" width="470" height="470" fill="#F4F3EF"/><rect x="522" y="48" width="300" height="470" fill="#F4F3EF" stroke-dasharray="8 6"/><rect x="850" y="48" width="326" height="470" fill="#1B1B19"/>
+</g>
+<g font-size="12" letter-spacing="1.2" fill="#4A4A45" font-family="Martian Mono, Menlo, monospace">
+<text x="40" y="36">ZONE 1  PARTICIPANT MACHINES</text><text x="538" y="36">ZONE 2  EXCHANGE FOLDER (PUBLIC)</text><text x="866" y="36">ZONE 3  QORECHAIN DIANA</text></g>
+<g font-size="18" font-weight="700" fill="#0D0D0C">
+<g stroke="#0D0D0C" stroke-width="2"><rect x="48" y="80" width="120" height="56" fill="#F4F3EF"/><rect x="190" y="80" width="120" height="56" fill="#F4F3EF"/><rect x="332" y="80" width="130" height="56" fill="#F4F3EF"/></g>
+<text x="108" y="114" text-anchor="middle">Vendor</text><text x="250" y="114" text-anchor="middle">Trustee</text><text x="397" y="114" text-anchor="middle">Customer</text></g>
+<g stroke="#0D0D0C" stroke-width="2"><rect x="48" y="170" width="414" height="320" fill="#D9B26A"/></g>
+<g fill="#0D0D0C" font-size="16"><text x="64" y="200" font-weight="700">exeetqi-core (TypeScript, one library, three roles)</text>
+<g font-size="14"><text x="64" y="232">canonical JSON bundle, deterministic content digest</text><text x="64" y="254">salted deposit commitment (bound in as AEAD data)</text><text x="64" y="276">QoreSeal: ML-KEM-1024 + X25519 envelopes</text><text x="64" y="298">QoreSign: secp256k1 + ML-DSA-87 signed events</text><text x="64" y="320">hash-chained events; journal before broadcast</text><text x="64" y="342">hash-pinned Meridian fixture runner</text><text x="64" y="364">five-dimension verifier -> report.json</text><text x="64" y="386">encrypted keystore (scrypt + AES-GCM, 0600)</text></g>
+<text x="64" y="428" font-weight="700" font-size="14">Plaintext and keys exist only here.</text><text x="64" y="450" font-size="13">The keystore is refused inside any git work tree.</text></g>
+<g fill="#0D0D0C" font-size="14"><text x="540" y="92" font-weight="700" font-size="16">What travels</text>
+<text x="540" y="124">.qoreseal envelopes (ciphertext)</text><text x="540" y="148">.exq proofs: event + statement + signature</text><text x="540" y="172">recipient cards (signed)</text><text x="540" y="196">anchor { txHash, height }</text>
+<text x="540" y="240" font-weight="700">No service. Files only.</text><text x="540" y="264" font-size="13">USB, git, email or object storage all work:</text><text x="540" y="284" font-size="13">integrity comes from hashes and anchors,</text><text x="540" y="304" font-size="13">confidentiality from the envelope.</text>
+<text x="540" y="360" font-weight="700">Import validates</text><text x="540" y="384" font-size="13">schema, hashes, chain linkage, roster,</text><text x="540" y="404" font-size="13">signature, and the anchor ON CHAIN.</text></g>
+<g fill="#F4F3EF" font-size="14"><text x="868" y="92" font-weight="700" font-size="16">Registries</text><text x="868" y="120">PQC key registry (ML-DSA-87 identity)</text><text x="868" y="144">KEM key registry (ML-KEM-1024)</text>
+<text x="868" y="196" font-weight="700" font-size="16">Anchors</text><text x="868" y="224">one hybrid-signed self-transfer per event</text><text x="868" y="248">memo = exq1:&lt;full 64-hex event hash&gt;</text><text x="868" y="272">chain emits pqc_hybrid_verify = verified</text>
+<text x="868" y="324" font-weight="700" font-size="16">Read back</text><text x="868" y="352">tx by hash: code, memo, sender, height,</text><text x="868" y="372">block time, hybrid verification event</text>
+<text x="868" y="440" font-weight="700">No contract. No backend.</text><text x="868" y="462" font-size="13">Public: addresses, timing, sizes, hashes.</text></g>
+<g stroke="#0D0D0C" stroke-width="2" fill="#0D0D0C"><path d="M494 300H514M514 300l-8-6m8 6l-8 6"/><path d="M822 300H842M842 300l-8-6m8 6l-8 6"/></g>
+</svg>
