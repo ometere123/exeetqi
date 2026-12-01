@@ -9,3 +9,7 @@ site/public/evidence/
 site/public/fonts/
 site/next-env.d.ts
 *.tsbuildinfo
+/proof.html
+/report.json
+/restored/
+demo-exchange/

@@ -13,6 +13,8 @@ Last updated: 2026-12-01 ~17:30 UTC. Deadline: 2026-12-02 23:59 UTC.
 - **Website** (Next.js 16 static export, Tailwind 4, shadcn-derived Button/Collapsible, Lucide): 6 routes, built from `evidence/report.json`; build refuses to run without live evidence (tested). Browser checks: 0 external requests, 0 axe violations, 0 overflow, 0 small targets, 6 routes x 5 widths.
 - **Deployed:** https://exeetqi.netlify.app (Netlify project `exeetqi`, deployed from the repo with netlify.toml); live `report.json` byte-identical to the committed evidence.
 
+- **`scripts/demo.sh` verified end to end** on chain (second real run, case `demo-script-check`, 5 events): fixed a bug it exposed (recipient cards must be published into a fresh exchange folder via the idempotent `register` step; cleanup trap for the background service). D1 VALID, D2 VERIFIED, D3 VERIFIED, D4 ATTESTED, D5 REPRODUCED. Its outputs are not committed; the published evidence is `evidence/meridian-demo`.
+
 ## Test results (reconciled)
 `npx vitest run`: 58 passed, 0 failed = 24 core (real cryptography on a test-only mock ledger) + 34 report. `tsc` clean for core, report, cli and site. Mock-ledger tests are not chain evidence; the chain evidence is `evidence/`.
 

@@ -11,6 +11,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx tsc -p packages/core && npx tsc -p packages/report && npx tsc -p packages/cli
+      - run: npm run build:site   # fails if evidence/ is missing or invalid
       - run: npm test
       - name: Secret scan
         uses: gitleaks/gitleaks-action@v2
