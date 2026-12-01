@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChainStatus } from "./chain-status";
 import { WalletCheck, postWalletCheck, type NativeProvider } from "./wallet-check";
@@ -101,8 +101,12 @@ export function WalletConnection() {
           connection.notice && <p>{connection.notice}</p>
         )}
       </div>
-      {connection.status === "connected" && <ChainStatus key={connection.address} address={connection.address} />}
-      {connection.status === "connected" && <WalletCheck key={connection.address} wallet={connection.wallet} address={connection.address} />}
+      {connection.status === "connected" && (
+        <Fragment key={connection.address}>
+          <ChainStatus address={connection.address} />
+          <WalletCheck wallet={connection.wallet} address={connection.address} />
+        </Fragment>
+      )}
       {connection.status === "idle" ? (
         <Button variant="solid" onClick={connect}>Connect QoreX</Button>
       ) : (
