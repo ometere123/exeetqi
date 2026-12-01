@@ -1,0 +1,1 @@
+{"compilerOptions":{"target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext","strict":true,"noUncheckedIndexedAccess":true,"skipLibCheck":true,"noEmit":true,"types":["node"],"baseUrl":".","paths":{"@exeetqi/core":["../core/src/index.ts"],"@exeetqi/core/contract":["../core/src/contract.ts"],"@exeetqi/report":["../report/src/index.ts"]}},"include":["src"]}

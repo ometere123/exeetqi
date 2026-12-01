@@ -1,15 +1,15 @@
-# UI checklist (last verified checkpoint: P0 complete)
+# UI checklist
 
-- [x] Repo inspected: empty, no CLI/verifier/schema exists yet → contract proposed (UI-NOTES.md)
-- [x] zod schema + cross-field truthfulness rules (`packages/report/src/schema.ts`)
-- [x] Six labelled fixtures (`fixtures/ui/`), deterministic generator
-- [x] Research documented with real limits (UI-RESOURCE-USAGE.md)
-- [x] style.md, UI-LAYOUT-SPEC.md
-- [x] proof.html generator, fonts embedded, release build refuses fixtures
-- [x] 19 vitest tests pass
-- [x] Playwright/Chromium: screenshots at 1440/1024/768/390/360 for all six states; 0 external requests under network block; axe 0 violations (1440); 0 overflow; print PDF inspected; keyboard Tab order checked
-- [x] Critique round 1 + adversarial pass (UI-NOTES.md)
-- [ ] CI wiring (blocked: `.github/**` outside my paths; see UI-NOTES)
-- [ ] `report --html` hook in CLI (blocked: CLI not present; I only expose `renderProofHtml`)
-- [ ] Real-CLI-output run (blocked: no CLI)
-- [ ] W1 website: **not built; gate not passed** (no real CLI output, no checkpoint 3)
+Status key: done / in progress / blocked. P0 is NOT complete: the generator exists and is tested, but the real-output renders, offline, axe, print and critique steps have not yet been run on a live report.
+
+- [x] Shared versioned report contract in `@exeetqi/core/contract` (verifier emits it, report consumes it)
+- [x] Contract rejects contradictory verdicts (positive verdict with failed/skipped checks, FAIL with no failed check, VERIFIED with unconfirmed events, ATTESTED without a TEST PASS, broken link while D1 is VALID)
+- [x] Explorer links restricted to https on `explore.qore.network` / `dashboard.qorechain.io`; confirmed block time carried per event
+- [x] proof.html generator, embedded OFL fonts, no remote resources, fixture-mode refused in release builds
+- [x] Unit tests for contract, truthfulness, escaping and determinism (in-memory test inputs only)
+- [x] Package exports: `@exeetqi/report` (`renderProofHtml`, `renderBody`, `parseReport`)
+- [ ] Real-output renders at 1440/1024/768/390/360 for each state reachable with live data (in progress: waits on funded testnet accounts)
+- [ ] Offline (network blocked, zero requests), axe, print PDF, keyboard pass on real output
+- [ ] Critique loop on real renders
+- [ ] Netlify deploy of the real proof.html (blocked on a live evidence run and a Netlify account decision)
+- [ ] W1 Next.js site: gated, not started

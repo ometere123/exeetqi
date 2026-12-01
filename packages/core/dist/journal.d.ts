@@ -1,0 +1,33 @@
+export type OpState = "PREPARED" | "SIGNED" | "BROADCAST" | "CONFIRMED" | "UNKNOWN" | "FAILED";
+export interface Op {
+    opId: string;
+    caseId: string;
+    type: string;
+    eventHash: string;
+    memo: string;
+    actor: string;
+    state: OpState;
+    accountNumber?: string;
+    sequence?: string;
+    signedTxHex?: string;
+    txHash?: string;
+    createdAt: string;
+    updatedAt: string;
+    broadcastAt?: string;
+    height?: number;
+    confirmedAt?: string;
+    note?: string;
+}
+export declare const UNRESOLVED: OpState[];
+export declare class Journal {
+    readonly dir: string;
+    constructor(dir: string);
+    private path;
+    get(opId: string): Op | null;
+    put(op: Op): Op;
+    all(): Op[];
+    putProof(opId: string, proof: unknown): void;
+    getProof<T>(opId: string): T | null;
+    unresolved(): Op[];
+    byEventHash(h: string): Op | undefined;
+}

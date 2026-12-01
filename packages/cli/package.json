@@ -1,0 +1,9 @@
+{
+  "name": "exeetqi",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": { "exeetqi": "dist/main.js" },
+  "scripts": { "build": "tsc -p tsconfig.build.json" },
+  "dependencies": { "@exeetqi/core": "*", "@exeetqi/report": "*", "commander": "^12.1.0" }
+}

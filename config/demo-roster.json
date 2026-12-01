@@ -1,0 +1,20 @@
+{
+  "chainId": "qorechain-diana",
+  "parties": [
+    {
+      "role": "vendor",
+      "address": "qor1wqgqequa7nyrtwt69ask92gsxmh03x0gltensg",
+      "fingerprint": "0b587cce448c46758343ada2c792e264"
+    },
+    {
+      "role": "trustee",
+      "address": "qor1qys4hluc6jak435g7uw3hwfaw8qu02lwphdlya",
+      "fingerprint": "3f5605d748fb71526f3470ac0f4de391"
+    },
+    {
+      "role": "customer",
+      "address": "qor156u3atc04764r378yf329ypurfwslnhylmfye0",
+      "fingerprint": "d6a3fce4630e6edf364b6c6f171da931"
+    }
+  ]
+}

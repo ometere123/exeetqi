@@ -103,8 +103,7 @@ function openPayload(c: Ctx, envelope: Uint8Array, purpose: string, aad: string)
 }
 
 // ---------- deposit (vendor) ----------
-export async function deposit(c: Ctx, o: { bundlePath: string; caseId: string; trustee: string; confirmed: boolean; onTrustee?: (info: { address: string; kemFingerprint: string; pqFingerprint: string }) => void }) {
-  if (!o.confirmed) fail("EXQ-406", "release of an encrypted deposit needs confirmation: pass --yes after checking the trustee fingerprint", EXIT.AUTH);
+export async function deposit(c: Ctx, o: { bundlePath: string; caseId: string; trustee: string; confirmed: boolean; confirm?: (info: { address: string; kemFingerprint: string; pqFingerprint: string }) => Promise<boolean> }) {
   const bytes = new Uint8Array(readFileSync(o.bundlePath));
   const { files, contentDigest } = parseBundle(bytes);
   const smokeF = join(c.profile.preparedDir, `${contentDigest}.smoke.json`);
@@ -117,7 +116,8 @@ export async function deposit(c: Ctx, o: { bundlePath: string; caseId: string; t
   if (dup) return { proof: dup, duplicate: true };
   if (c.roster && !c.roster.parties.some((p) => p.role === "trustee" && p.address === o.trustee)) fail("EXQ-801", `${o.trustee} is not the pinned trustee`, EXIT.AUTH);
   const t = await resolveRecipient(c, o.trustee);
-  o.onTrustee?.({ address: o.trustee, kemFingerprint: t.kemFp, pqFingerprint: t.pqFp });
+  const info = { address: o.trustee, kemFingerprint: t.kemFp, pqFingerprint: t.pqFp };
+  if (!o.confirmed && !(o.confirm && (await o.confirm(info)))) fail("EXQ-406", "not confirmed: check the trustee fingerprint, then pass --yes (default answer is No)", EXIT.AUTH);
   const salt = new Uint8Array(Buffer.from(randomHex(32), "hex"));
   const commitment = depositCommitmentOf(salt, contentDigest, c.chain.chainId, o.caseId);
   const payload: Payload = { schema: "exeetqi.payload.v1", bundle: JSON.parse(Buffer.from(bytes).toString("utf8")), depositSalt: b64(salt) };

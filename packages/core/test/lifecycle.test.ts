@@ -177,7 +177,7 @@ describe("journal, crash recovery and failure modes", () => {
     importFrom(caseStore(s.t, "c1"), join(s.exd, "c1"), s.ros);
     const ts = caseStore(s.t, "c1"); const d = ts.latest("DEPOSIT")!;
     const f = join(ts.dir, "envelopes", d.event.envelopeHash + ".qoreseal");
-    const raw = readFileSync(f, "utf8").trim().replace(/^qoreseal:/, ""); const b = Buffer.from(raw, "base64url"); b[b.length - 20] ^= 1;
+    const raw = readFileSync(f, "utf8").trim().replace(/^qoreseal:/, ""); const b = Buffer.from(raw, "base64url"); b[b.length - 20] = b[b.length - 20]! ^ 1;
     writeFileSync(f, "qoreseal:" + b.toString("base64url"));
     expect(await code(() => trusteeTest(s.t, "c1"))).toBe("EXQ-401");        // envelope hash no longer matches the anchored event
     expect(ts.proofs()).toHaveLength(1);
