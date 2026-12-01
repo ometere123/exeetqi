@@ -1,0 +1,7 @@
+title = "exeetqi"
+[extend]
+useDefault = true
+[allowlist]
+description = "Public testnet addresses and event hashes are not secrets."
+regexes = ['''qor1[0-9a-z]{30,}''']
+paths = ['''package-lock\.json''', '''packages/report/src/assets\.generated\.ts''']

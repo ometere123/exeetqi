@@ -1,0 +1,12 @@
+# Submission checklist (deadline 2 Dec 2026 23:59 UTC; internal target 18:00 UTC)
+- [x] Public-repo-ready layout, Apache-2.0 LICENSE, README, ARCHITECTURE, THREAT-MODEL, CI, gitleaks config
+- [ ] Repository is public on GitHub (owner action)
+- [ ] Registration complete on build.qorechain.io: GitHub, X, QoreX testnet address linked (owner action)
+- [ ] Three profiles funded from the faucet (owner action: sign-in required)
+- [ ] All qor1 addresses added to the project page; "Check again" passes (owner action)
+- [ ] Real full lifecycle run on qorechain-diana; tx hashes recorded in docs/evidence/
+- [ ] Published proof bundle verifies for a stranger: `exeetqi verify` with no keys
+- [ ] proof.html deployed on Netlify (owner's Netlify account) from the real bundle
+- [ ] Featured image, video <= 3 min (owner records using docs/DEMO-SCRIPT.md)
+- [ ] Project submitted before 18:00 UTC; confirmation saved
+- [ ] AI usage disclosure: NOT created. Conflicting instructions (earlier: do not create AI_USAGE.md; later: include an AI usage disclosure). Owner to decide.

@@ -1,0 +1,11 @@
+# Architecture
+
+Zones: (1) participant machines hold plaintext and keys (vendor, trustee, customer CLIs; encrypted keystore, mode 0600, refused inside a git work tree); (2) an exchange folder holds only ciphertext envelopes, events and recipient cards; (3) QoreChain `qorechain-diana` holds the ML-DSA-87 and ML-KEM registries and one hybrid-signed self-transfer per event whose memo is `exq1:<full 64-hex event hash>` (69 bytes; chain memo limit is 256).
+
+- **Bundle:** RFC 8785 canonical JSON `{schema, manifest, files[base64]}`, sorted by path, regular files only, no symlinks/absolute/`..` paths, 5 MiB cap. `contentDigest = SHA-256(bundle bytes)` is deterministic.
+- **Deposit:** `depositCommitment = SHA-256("exeetqi/deposit/v1\0" || salt || contentDigest || chainId || caseId)`. The payload (bundle + salt) is sealed with QoreSeal, purpose `exeetqi-deposit-v1`, AAD = the commitment, so the ciphertext authenticates only for that commitment.
+- **Events:** canonical JSON, `eventHash = SHA-256("exeetqi/event/v1\0" || bytes)`, statement `Exeetqi event v1 | chain C | case K | type T | event sha256:H` signed with QoreSign `signMessage` (secp256k1 + ML-DSA-87). Linear hash chain via `prevEventHash`; legal transitions enforced on import and in D1.
+- **Journal:** PREPARED -> SIGNED (bytes + hash persisted) -> BROADCAST (once) -> CONFIRMED (code 0, exact memo, expected sender) or UNKNOWN after 90 s (2/4/8 s backoff) or FAILED. `resume` looks up the stored hash first, rebroadcasts identical bytes only if the account sequence is unchanged, never signs a second time. Atomic writes.
+- **Trustee test:** verifies the envelope hash, opens, recomputes digest and commitment, runs the hash-pinned Meridian fixture (sanitized env, loopback ephemeral port, fresh temp dir, 20 s start / 60 s total), anchors PASS/FAIL naming the content digest, commitment and test-spec digest.
+- **Release:** trustee re-validates the signed request, re-opens, re-checks the commitment, resolves the customer's current registry key and card, re-seals with purpose `exeetqi-release-v1` and AAD = release context; DECLINE is terminal.
+- **Verifier:** `verifyDir` returns the shared `exeetqi.report.v1` contract; `packages/report` renders it to a single offline `proof.html`. Contract rules reject contradictory reports (see docs/ui/UI-NOTES.md).

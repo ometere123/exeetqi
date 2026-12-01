@@ -206,3 +206,38 @@ describe("journal, crash recovery and failure modes", () => {
   });
 });
 void existsSync; void loadRoster; void exportCase; void parseProof;
+
+describe("negative security tests (PDF TEST-06/07/08)", () => {
+  it("a TEST naming digest B cannot make digest A ready: D4 FAIL (TEST-06)", async () => {
+    const { signEvent, newEvent, proofBytes } = await import("../src/index.js");
+    const { cpSync } = await import("node:fs");
+    const dir = join(tmp, "forged-test"); cpSync(join(ex, "meridian"), dir, { recursive: true });
+    const files = readdirSync(dir).filter((x) => x.endsWith(".exq")).sort();
+    const real = parseProof(readFileSync(join(dir, files[1]!)));
+    // Trustee honestly signs a PASS, but for a different digest than the deposit.
+    const body = newEvent({ ...real.event, contentDigest: "b".repeat(64), opId: crypto.randomUUID() });
+    const forged = { ...signEvent(T.acct, chain.chainId, body), anchor: real.anchor };
+    for (const f of files.slice(2)) rmSync(join(dir, f));
+    writeFileSync(join(dir, files[1]!), proofBytes(forged));
+    const { report } = await verifyDir({ dir, roster });
+    expect(report.dimensions.d4.state).toBe("FAIL");
+    expect(report.dimensions.d4.checks.find((c) => c.id === "test-digest")!.state).toBe("fail");
+  });
+  it("altered request text: release refused, no release event (TEST-07)", async () => {
+    const s = await (async () => {
+      const home = join(tmp, "req7"); const v = mk(home, "vendor"), t = mk(home, "trustee"), c = mk(home, "customer"); const ch = new MockChain();
+      const exd = join(tmp, "req7-ex"); const ros: Roster = { parties: [v, t, c].map((x, i) => ({ role: (["vendor", "trustee", "customer"] as const)[i]!, address: x.acct.address, fingerprint: fingerprintOf(x.acct.pq.publicKey) })) };
+      for (const x of [v, t, c]) { ch.register(x.acct); x.chain = ch; x.exchange = exd; x.roster = ros; publishCard(x, signRecipientCard({ chainId: ch.chainId, address: x.acct.address, keys: x.acct.sealKeys(), classicalKey: x.acct.classical, pqKey: x.acct.pq })); }
+      return { v, t, c, exd, ros, p: await prepare(v, FIXTURE) };
+    })();
+    await deposit(s.v, { bundlePath: s.p.bundlePath, caseId: "c7", trustee: s.t.acct.address, confirmed: true });
+    importFrom(caseStore(s.t, "c7"), join(s.exd, "c7"), s.ros); await trusteeTest(s.t, "c7");
+    importFrom(caseStore(s.c, "c7"), join(s.exd, "c7"), s.ros); await request(s.c, "c7", "audit");
+    // Tamper with the request text inside the customer's stored proof, then let the trustee see it.
+    const ts = caseStore(s.t, "c7"); importFrom(ts, join(s.exd, "c7"), s.ros);
+    const f = readdirSync(join(ts.dir, "events")).sort().at(-1)!; const pth = join(ts.dir, "events", f);
+    const p = JSON.parse(readFileSync(pth, "utf8")); p.request.text = p.request.text.replace("audit", "steal"); writeFileSync(pth, JSON.stringify(p));
+    expect(await code(() => release(s.t, "c7", "approve"))).toBe("EXQ-601");
+    expect(ts.proofs().filter((x) => x.event.type === "RELEASE")).toHaveLength(0);
+  });
+});
