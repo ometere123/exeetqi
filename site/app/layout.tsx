@@ -14,6 +14,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const r = loadReport();
   return (
     <html lang="en">
+      <head>
+        <link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/martian-mono-500.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+      </head>
       <body>
         <a href="#main" className="skip label absolute -top-24 left-4 z-[60] bg-ink px-4 py-3 text-bg focus:top-3">Skip to content</a>
         <SiteHeader />

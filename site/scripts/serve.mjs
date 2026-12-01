@@ -1,0 +1,12 @@
+// Local static server that mimics Netlify's compression and caching, for honest Lighthouse runs. Usage: node scripts/serve.mjs [port]
+import { createServer } from "node:http"; import { existsSync, readFileSync, statSync } from "node:fs"; import { gzipSync, brotliCompressSync } from "node:zlib"; import path from "node:path";
+const out = path.resolve(import.meta.dirname, "../out"); const port = Number(process.argv[2] ?? 4173);
+const types = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".png": "image/png", ".svg": "image/svg+xml", ".txt": "text/plain", ".md": "text/plain", ".ico": "image/x-icon" };
+createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, "http://x").pathname); let f = path.join(out, p); if (existsSync(f) && statSync(f).isDirectory()) f = path.join(f, "index.html");
+  if (!existsSync(f)) { res.writeHead(404); return res.end("nf"); }
+  const ext = path.extname(f); let body = readFileSync(f); const h = { "content-type": types[ext] ?? "application/octet-stream" };
+  h["cache-control"] = /^\/(_next\/static|fonts)\//.test(p) ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate";
+  if (/\.(html|js|css|json|svg|txt)$/.test(ext) && body.length > 1024) { const ae = String(req.headers["accept-encoding"] ?? ""); if (ae.includes("br")) { body = brotliCompressSync(body); h["content-encoding"] = "br"; } else if (ae.includes("gzip")) { body = gzipSync(body); h["content-encoding"] = "gzip"; } }
+  res.writeHead(200, h); res.end(body);
+}).listen(port, () => console.log("serving", out, "on", port));

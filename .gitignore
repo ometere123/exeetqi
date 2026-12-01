@@ -16,3 +16,4 @@ demo-exchange/
 packages/core/src/**/*.js
 packages/core/src/**/*.d.ts
 packages/cli/src/**/*.js
+site/.featured-tmp.html
