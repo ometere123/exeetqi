@@ -14,3 +14,14 @@ Network: sandbox allowlist extended (with approval) to api-testnet.qore.host, rp
 
 ## Live read-path check (2026-12-01, packages/core/spikes/t02-live-reads.mts)
 Against `https://api-testnet.qore.host` with the real `RestChain`: `accountInfo`, `pqKey`, `kemKey` for the (unfunded) vendor address return not-found/unregistered, and `getTx` of an unknown hash returns null, so the not-found paths behave. Environment note: in this sandbox Node's built-in `fetch` ignores the proxy; run with `NODE_USE_ENV_PROXY=1` (Node >= 22.21). This is a sandbox requirement, not a product requirement.
+
+## Live results (2026-12-01, qorechain-diana, existing funded profiles)
+| Gate | Result |
+|---|---|
+| VR-02/03 registry + cards | PASS: all three accounts registered ML-DSA-87 then ML-KEM-1024 (6 txs, first attempt); signed cards verify against on-chain keys when sealing. |
+| VR-04 live | PASS: event statements signed with `signMessage`; D2 compares embedded keys with `fetchPqKeyStatus` registry keys. |
+| VR-05 | PASS: hybrid-signed self-transfer with 69-byte memo `exq1:<64 hex>`, code 0, read back by hash; memo equals event hash, sender equals actor; chain emits `pqc_hybrid_verify` (status verified). |
+| VR-06 | PASS: REST `/cosmos/tx/v1beta1/txs/{hash}` returns code, height, timestamp, memo, events. |
+| VR-11 | PASS: 20/20 fixture runs (median 117 ms, max 148 ms; limit 60 s). |
+| End to end | PASS: deposit -> trustee TEST PASS -> request -> release APPROVE -> customer RECOVER PASS with the original service stopped; 5 anchored events. See evidence/RECEIPTS.md. |
+| TEST-15 live | PASS: offline D1 VALID/D4 ATTESTED/D2,D3 UNVERIFIED (exit 0); `--chain --reproduce` D2/D3 VERIFIED, D5 REPRODUCED. Tampered copy: D1 FAIL, exit 4. Chain unreachable: UNVERIFIED, exit 5. |

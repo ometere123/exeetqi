@@ -124,10 +124,14 @@ export async function verifyDir(o) {
                     problems.push(bad(`event-${i}-sender`, `Event ${i}: sender equals the actor`, p.event.actor, tx.senders.join(",") || "none"));
                 if (tx.height !== p.anchor.height)
                     problems.push(bad(`event-${i}-height`, `Event ${i}: block height equals the proof's`, String(p.anchor.height), String(tx.height)));
+                const hv = tx.events.find((ev) => ev.type === "pqc_hybrid_verify");
+                const attr = (k) => hv?.attributes?.find((a) => a.key === k)?.value;
+                if (!hv || attr("status") !== "verified" || attr("address") !== p.event.actor)
+                    problems.push(bad(`event-${i}-hybrid`, `Event ${i}: chain emitted a hybrid verification event for the actor`, `pqc_hybrid_verify address=${p.event.actor} status=verified`, hv ? `address=${attr("address")} status=${attr("status")}` : "no pqc_hybrid_verify event"));
                 if (problems.length)
                     d3.push(...problems);
                 else {
-                    d3.push(pass(`event-${i}-tx`, `Event ${i} (${p.event.type}): tx ${p.anchor.txHash.slice(0, 10)}… code 0, exact memo, expected sender, height ${tx.height}`));
+                    d3.push(pass(`event-${i}-tx`, `Event ${i} (${p.event.type}): tx ${p.anchor.txHash.slice(0, 10)}… code 0, exact memo, expected sender, hybrid verification event, height ${tx.height}`));
                     confirmedAt.set(p.anchor.txHash, tx.timestamp);
                 }
             }

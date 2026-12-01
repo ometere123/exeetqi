@@ -29,7 +29,7 @@ export class MockChain implements Chain {
     const raw = TxRaw.decode(bytes); const body = TxBody.decode(raw.bodyBytes);
     const from = MsgSend.decode(body.messages[0]!.value).fromAddress;
     if (this._hidden) this.pendingSeq.push(from); else this.accounts.get(from)!.seq += 1n;
-    this.txs.set(txhash, { txHash: txhash, code: 0, height: ++this.height, timestamp: new Date(1_800_000_000_000 + this.height * 1000).toISOString(), memo: body.memo, signers: [from], senders: [from], events: [], rawLog: "" });
+    this.txs.set(txhash, { txHash: txhash, code: 0, height: ++this.height, timestamp: new Date(1_800_000_000_000 + this.height * 1000).toISOString(), memo: body.memo, signers: [from], senders: [from], events: [{ type: "pqc_hybrid_verify", attributes: [{ key: "address", value: from }, { key: "status", value: "verified" }] }], rawLog: "" });
     if (this.dropAfterStore) { this.dropAfterStore = false; throw new Error("connection reset after send"); }
     return { txhash, code: 0, codespace: "", log: "" };
   }

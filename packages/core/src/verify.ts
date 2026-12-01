@@ -96,7 +96,11 @@ export async function verifyDir(o: VerifyOptions): Promise<VerifyOutcome> {
         if (tx.memo !== want) problems.push(bad(`event-${i}-memo`, `Event ${i}: memo equals exq1:<full event hash>`, want, tx.memo));
         if (!tx.senders.includes(p.event.actor)) problems.push(bad(`event-${i}-sender`, `Event ${i}: sender equals the actor`, p.event.actor, tx.senders.join(",") || "none"));
         if (tx.height !== p.anchor.height) problems.push(bad(`event-${i}-height`, `Event ${i}: block height equals the proof's`, String(p.anchor.height), String(tx.height)));
-        if (problems.length) d3.push(...problems); else { d3.push(pass(`event-${i}-tx`, `Event ${i} (${p.event.type}): tx ${p.anchor.txHash.slice(0, 10)}… code 0, exact memo, expected sender, height ${tx.height}`)); confirmedAt.set(p.anchor.txHash, tx.timestamp); }
+        const hv = (tx.events as { type?: string; attributes?: { key: string; value: string }[] }[]).find((ev) => ev.type === "pqc_hybrid_verify");
+        const attr = (k: string) => hv?.attributes?.find((a) => a.key === k)?.value;
+        if (!hv || attr("status") !== "verified" || attr("address") !== p.event.actor)
+          problems.push(bad(`event-${i}-hybrid`, `Event ${i}: chain emitted a hybrid verification event for the actor`, `pqc_hybrid_verify address=${p.event.actor} status=verified`, hv ? `address=${attr("address")} status=${attr("status")}` : "no pqc_hybrid_verify event"));
+        if (problems.length) d3.push(...problems); else { d3.push(pass(`event-${i}-tx`, `Event ${i} (${p.event.type}): tx ${p.anchor.txHash.slice(0, 10)}… code 0, exact memo, expected sender, hybrid verification event, height ${tx.height}`)); confirmedAt.set(p.anchor.txHash, tx.timestamp); }
       }
       d3State = d3.some((c) => c.state === "fail") ? "FAIL" : d3.every((c) => c.state === "pass") ? "VERIFIED" : "UNVERIFIED";
     } catch (e) { chainReachable = false; limits.push(`Chain unreachable during D3: ${(e as Error).message}`); d3.length = 0; }
