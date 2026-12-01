@@ -7,7 +7,9 @@ import { Deposits } from "./deposits";
 type Agreement = { id: string; title: string; owner: string; supplier: string; trustee: string };
 type Post = <T>(operation: string, data: unknown) => Promise<T>;
 
-export function Agreements({ address, post, onSessionExpired }: { address: string; post: Post; onSessionExpired: () => void }) {
+export function Agreements({ address, post, onSessionExpired, signAttestation }: {
+  address: string; post: Post; onSessionExpired: () => void; signAttestation: (message: string) => Promise<unknown>;
+}) {
   const [agreements, setAgreements] = useState<Agreement[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
@@ -70,7 +72,7 @@ export function Agreements({ address, post, onSessionExpired }: { address: strin
           return <li className="space-y-3 border border-line p-3" key={agreement.id}>
             <strong className="break-words">{agreement.title}</strong>
             <p>Your role {role}</p>
-            <Deposits address={address} agreementId={agreement.id} role={role} post={post} />
+            <Deposits address={address} agreementId={agreement.id} role={role} post={post} signAttestation={signAttestation} />
           </li>;
         })}
       </ul>

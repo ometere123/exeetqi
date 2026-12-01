@@ -10,7 +10,8 @@ const sessions = new Map();
 const lifetime = 180_000;
 const sessionLifetime = 1800;
 const packageLimit = 5 * 1024 * 1024 + 4096;
-const depositRoutes = new Set(["list-deposits", "add-deposit", "get-deposit"]);
+const depositRoutes = new Set(["list-deposits", "add-deposit", "get-deposit", "prepare-attestation", "record-attestation"]);
+const sha256 = /^[\da-f]{64}$/;
 const fetchWithTimeout = (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(12_000) });
 
 function activeSession(req) {
@@ -62,6 +63,38 @@ export async function walletCheck(req, res, route, origin, agreements) {
       const item = typeof agreementId === "string" ? agreements.get(agreementId) : null;
       if (!item || ![item.owner, item.supplier, item.trustee].includes(session.address)) return json(res, 404, { error: "Agreement unavailable." });
       if (operation === "list-deposits") return json(res, 200, { deposits: agreements.listDeposits(agreementId) });
+      if (operation === "prepare-attestation" || operation === "record-attestation") {
+        if (session.address !== item.trustee) return json(res, 403, { error: "Only the assigned trustee can attest to this deposit." });
+        const record = typeof payload.depositId === "string" ? agreements.getDeposit(agreementId, payload.depositId) : null;
+        if (!record) return json(res, 404, { error: "Deposit unavailable." });
+        if (agreements.getAttestation(record.id)) return json(res, 409, { error: "An attestation already exists for this deposit." });
+        if (operation === "prepare-attestation") {
+          const { contentDigest } = payload;
+          if (typeof contentDigest !== "string" || !sha256.test(contentDigest)) return json(res, 400, { error: "Enter the recovered package’s 64-character SHA-256 digest." });
+          const now = Date.now();
+          for (const [key, pending] of challenges) if (pending.expires <= now) challenges.delete(key);
+          if (challenges.size >= 128) return json(res, 429, { error: "Too many active signature requests. Try again shortly." });
+          const id = randomUUID();
+          const message = ["Exeetqi trustee integrity attestation v1", `Workspace: ${origin}`, `Network: ${chainId}`,
+            `Trustee: ${session.address}`, `Agreement: ${agreementId}`, `Deposit: ${record.id}`, `Envelope SHA-256: ${record.sha256}`,
+            `Package SHA-256: ${contentDigest}`, "I decrypted this deposit and verified the package manifest and file hashes.",
+            "Restoration was not tested by this attestation.", `Issued: ${new Date(now).toISOString()}`, `Nonce: ${id}`].join("\n");
+          challenges.set(id, { address: session.address, token: session.token, agreementId, depositId: record.id,
+            contentDigest, message, expires: now + lifetime });
+          return json(res, 200, { id, message });
+        }
+        const challenge = challenges.get(payload.id);
+        if (!challenge || challenge.token !== session.token || challenge.agreementId !== agreementId || challenge.depositId !== record.id) {
+          return json(res, 409, { error: "Start a new attestation for this deposit." });
+        }
+        challenges.delete(payload.id);
+        if (challenge.expires <= Date.now()) return json(res, 409, { error: "The attestation request expired. Sign a new request." });
+        await verifyMessageWithChain({ rest, chainId, signer: session.address, data: challenge.message,
+          signature: payload.signature, requirePq: true, fetch: fetchWithTimeout });
+        if (!activeSession(req)) return json(res, 401, { error: "Sign in again before recording the attestation." });
+        const attestation = agreements.attest(challenge, payload.signature);
+        return attestation ? json(res, 201, { attestation }) : json(res, 409, { error: "An attestation already exists for this deposit." });
+      }
       if (operation === "get-deposit") {
         if (session.address !== item.trustee) return json(res, 403, { error: "Only the assigned trustee can retrieve this envelope." });
         const record = typeof payload.id === "string" ? agreements.getDeposit(agreementId, payload.id) : null;
@@ -98,6 +131,7 @@ export async function walletCheck(req, res, route, origin, agreements) {
     }
     if (route === "/api/wallet-check/verify") {
       const challenge = challenges.get(payload.id);
+      if (challenge?.token) return json(res, 409, { error: "Start a new sign-in request." });
       challenges.delete(payload.id);
       if (!challenge || challenge.expires <= Date.now()) return json(res, 409, { error: "Start a new check. This challenge expired or was already used." });
       await verifyMessageWithChain({ rest, chainId, signer: challenge.address, data: challenge.message,

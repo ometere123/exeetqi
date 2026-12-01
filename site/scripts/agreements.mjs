@@ -27,6 +27,11 @@ export async function openAgreements(file) {
       supplier TEXT NOT NULL, trustee TEXT NOT NULL, created_at TEXT NOT NULL,
       CHECK (owner <> supplier AND owner <> trustee AND supplier <> trustee)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS deposit_attestations (
+      deposit_id TEXT PRIMARY KEY REFERENCES deposits(id),
+      trustee TEXT NOT NULL, content_sha256 TEXT NOT NULL,
+      message TEXT NOT NULL, signature TEXT NOT NULL, recorded_at TEXT NOT NULL
+    ) STRICT;
     CREATE INDEX IF NOT EXISTS agreements_owner ON agreements(owner);
     CREATE INDEX IF NOT EXISTS agreements_supplier ON agreements(supplier);
     CREATE INDEX IF NOT EXISTS agreements_trustee ON agreements(trustee);
@@ -39,7 +44,12 @@ export async function openAgreements(file) {
   const list = db.prepare(`SELECT * FROM agreements WHERE owner = ? OR supplier = ? OR trustee = ? ORDER BY created_at DESC, id LIMIT 100`);
   const insert = db.prepare(`INSERT INTO agreements(id, title, owner, supplier, trustee, created_at) VALUES (?, ?, ?, ?, ?, ?)`);
   const agreement = db.prepare("SELECT * FROM agreements WHERE id = ?");
-  const deposits = db.prepare("SELECT id, sha256, created_at, length(ciphertext) AS bytes FROM deposits WHERE agreement_id = ? ORDER BY created_at DESC, id");
+  const deposits = db.prepare(`SELECT d.id, d.sha256, d.created_at, length(d.ciphertext) AS bytes,
+    a.content_sha256, a.recorded_at AS attested_at FROM deposits d LEFT JOIN deposit_attestations a ON a.deposit_id = d.id
+    WHERE d.agreement_id = ? ORDER BY d.created_at DESC, d.id`);
+  const getAttestation = db.prepare("SELECT * FROM deposit_attestations WHERE deposit_id = ?");
+  const insertAttestation = db.prepare(`INSERT INTO deposit_attestations(deposit_id, trustee, content_sha256, message, signature, recorded_at)
+    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(deposit_id) DO NOTHING`);
   const existingDeposit = db.prepare("SELECT id, sha256, created_at, length(ciphertext) AS bytes FROM deposits WHERE agreement_id = ? AND sha256 = ?");
   const deposit = db.prepare("SELECT * FROM deposits WHERE id = ? AND agreement_id = ?");
   const insertDeposit = db.prepare(`INSERT INTO deposits(id, agreement_id, sha256, ciphertext, created_at)
@@ -49,6 +59,12 @@ export async function openAgreements(file) {
     get(id) { return agreement.get(id); },
     listDeposits(id) { return deposits.all(id); },
     getDeposit(agreementId, id) { return deposit.get(id, agreementId); },
+    getAttestation(id) { return getAttestation.get(id); },
+    attest({ depositId, address, contentDigest, message }, signature) {
+      const attestedAt = new Date().toISOString();
+      const { changes } = insertAttestation.run(depositId, address, contentDigest, message, JSON.stringify(signature), attestedAt);
+      return changes ? { content_sha256: contentDigest, attested_at: attestedAt } : null;
+    },
     addDeposit(agreementId, bytes) {
       const sha = createHash("sha256").update(bytes).digest("hex");
       const previous = existingDeposit.get(agreementId, sha);

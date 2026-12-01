@@ -3,7 +3,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 
-type Deposit = { id: string; sha256: string; bytes: number };
+type Attestation = { content_sha256: string; attested_at: string };
+type Deposit = { id: string; sha256: string; bytes: number } & Partial<Attestation>;
 type Post = <T>(operation: string, data: unknown) => Promise<T>;
 const limit = 5 * 1024 * 1024 + 4096;
 
@@ -15,8 +16,8 @@ function encode(bytes: Uint8Array) {
   return btoa(chunks.join(""));
 }
 
-export function Deposits({ address, agreementId, role, post }: {
-  address: string; agreementId: string; role: "Owner" | "Supplier" | "Trustee"; post: Post;
+export function Deposits({ address, agreementId, role, post, signAttestation }: {
+  address: string; agreementId: string; role: "Owner" | "Supplier" | "Trustee"; post: Post; signAttestation: (message: string) => Promise<unknown>;
 }) {
   const [records, setRecords] = useState<Deposit[]>([]);
   const [status, setStatus] = useState("");
@@ -67,6 +68,24 @@ export function Deposits({ address, agreementId, role, post }: {
     finally { setBusy(false); }
   }
 
+  async function attest(event: FormEvent<HTMLFormElement>, depositId: string) {
+    event.preventDefault();
+    const contentDigest = String(new FormData(event.currentTarget).get("contentDigest")).trim().toLowerCase();
+    setBusy(true);
+    setStatus("Review the trustee attestation in QoreX.");
+    try {
+      const scope = { address, agreementId, depositId };
+      const { id, message } = await post<{ id: string; message: string }>("prepare-attestation", { ...scope, contentDigest });
+      const signature = await signAttestation(message);
+      const { attestation } = await post<{ attestation: Attestation }>("record-attestation", { ...scope, id, signature });
+      setRecords((items) => items.map((item) => item.id === depositId ? { ...item, ...attestation } : item));
+      setStatus("Signed trustee integrity attestation recorded.");
+    } catch (error) {
+      const declined = typeof error === "object" && error !== null && "code" in error && Number(error.code) === 4001;
+      setStatus(declined ? "Attestation declined in QoreX." : error instanceof Error ? error.message : "Could not record the attestation.");
+    } finally { setBusy(false); }
+  }
+
   return (
     <div className="space-y-3">
       {role === "Supplier" && <form className="space-y-2" onSubmit={publish}>
@@ -76,9 +95,21 @@ export function Deposits({ address, agreementId, role, post }: {
       {records.length === 0 && !busy && <p>No encrypted deposits yet.</p>}
       <ul className="space-y-2">
         {records.map((record) => <li className="border-t border-line pt-2" key={record.id}>
-          <p>{record.bytes} bytes · Trustee validation pending</p>
+          <p>{record.bytes} bytes · {record.attested_at ? "Integrity attested by trustee" : "Trustee validation pending"}</p>
           <p className="break-all font-mono text-xs">SHA-256 {record.sha256}</p>
+          {record.attested_at && <>
+            <p className="break-all font-mono text-xs">Recovered package SHA-256 {record.content_sha256}</p>
+            <p>Restoration not tested</p>
+          </>}
           {role === "Trustee" && <Button disabled={busy} onClick={() => void download(record.id)}>Download envelope</Button>}
+          {role === "Trustee" && !record.attested_at && <details className="my-2">
+            <summary>Record integrity attestation</summary>
+            <form className="space-y-2 pt-2" onSubmit={(event) => void attest(event, record.id)}>
+              <label className="block">Recovered package SHA-256<input name="contentDigest" required pattern="[A-Fa-f0-9]{64}" maxLength={64} spellCheck={false} className="block w-full border border-ink p-2 font-mono text-sm" /></label>
+              <p>Use the content digest from the package validated by the trustee companion. Signing records an integrity attestation.</p>
+              <Button type="submit" variant="solid" disabled={busy}>Sign integrity attestation</Button>
+            </form>
+          </details>}
         </li>)}
       </ul>
       <p role="status">{status}</p>

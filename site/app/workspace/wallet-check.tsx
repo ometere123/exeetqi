@@ -76,7 +76,15 @@ export function WalletSignIn({ wallet, address }: { wallet: NativeProvider; addr
     }
   }
 
-  if (signedIn) return <Agreements address={address} post={postWalletCheck} onSessionExpired={expireSession} />;
+  async function signAttestation(message: string) {
+    if (!wallet.signArbitrary) throw new Error("This wallet cannot sign an attestation.");
+    if ((await wallet.getKey(chainId)).bech32Address !== address) throw new Error("The active wallet changed. Reconnect first.");
+    const signature = await wallet.signArbitrary(chainId, address, message);
+    lifetime.current?.signal.throwIfAborted();
+    return signature;
+  }
+
+  if (signedIn) return <Agreements address={address} post={postWalletCheck} onSessionExpired={expireSession} signAttestation={signAttestation} />;
 
   return (
     <section className="space-y-3" aria-label="Workspace sign-in">
