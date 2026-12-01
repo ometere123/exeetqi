@@ -37,7 +37,7 @@ The canonical v1 package variant uses `custody-only-v1` and supports 200 files a
 ## Release gates still open
 
 - Complete the QoreX account-switch and fresh-user checks. Verify a supported path for onboarding their encryption keys and signing recipient cards.
-- Extend the local agreement and encrypted deposit flow to invitations, signed trustee attestations, authenticated requests and explicit trustee releases. Select and test a hosted deployment for multiple users.
+- Extend the local agreement flow to invitations and select and test a hosted deployment for multiple users.
 - Define versioned recovery manifests and isolated restoration adapters or scoped manual attestations for custom software.
 - Confirm a testnet receiving address and fee policy before activating payments. Evaluate contracts after the native lifecycle is operational.
 - Verify the full fresh-user journey, preview the exact candidate and repeat deployment checks before promotion.
@@ -59,3 +59,13 @@ The local agreement and deposit flow was separately exercised at its HTTP bounda
 QoreX reserves KEM registration and rotation for its own wallet surfaces. Existing participants with registered CLI keys can use their signed QoreSeal recipient cards without moving private material into the web app. Fresh QoreX-only recipient enrollment still needs a supported wallet flow, or an explicit, independently verifiable binding to a separately controlled companion identity. [QoreX restricted messages](https://docs.qorechain.io/qorex/dapp-integration/#messages-a-site-can-never-request) · [QoreSeal recipient cards](https://docs.qorechain.io/developer-tools/qoreseal/)
 
 The dependency audit remediation pinned Vitest 5.1.2 with Vite 6.4.6, and migrated Zod to 4.6.7. The updated harness explicitly allows 60 seconds for lifecycle setup. `npm audit` reported zero vulnerabilities after installation, and all 108 existing tests passed on Windows.
+
+### Request, release and verify recovery
+
+1. The assigned trustee downloads, opens and validates the envelope with `open-package`. In the agreement, choose **Record integrity attestation**, supply the recovered package SHA-256, and sign. This records integrity of that package.
+2. The owner signs in, chooses **Request recovery** for the attested deposit, and approves the message in QoreX.
+3. The trustee signs in and runs `node packages/cli/dist/main.js seal-package --bundle VERIFIED_PACKAGE_JSON --recipient OWNER_ADDRESS --vault EXCHANGE_DIR --out RELEASE.qoreseal`. Use the assigned owner's signed recipient card. In the agreement, select the resulting ciphertext and choose **Sign and publish release**.
+4. The owner signs in and chooses **Download encrypted release**. Run `node packages/cli/dist/main.js open-package --role C --envelope RELEASE.qoreseal --out RECOVERED_PACKAGE_JSON`. Back in the agreement, select that recovered file and choose **Verify and sign recovery**. The browser hashes the file locally and sends only its digest. The workspace confirms package recovery when it matches the trustee’s digest.
+5. Any assigned participant can choose **Download signed evidence**. Verify the four signed statements independently with `node site/scripts/verify-recovery-proof.mjs RECOVERY_PROOF_JSON`. The verifier uses Diana's current registered keys and checks the agreement, deposit, roles and digests across the statements.
+
+Keep decrypted packages in your protected local directory. Use `unpack` to extract the verified package locally. Signature approvals open no chain transactions. Restoration is a separate activity with the recovered software and its instructions. The signed record captures participants’ statements. It does not inspect or certify a running application.

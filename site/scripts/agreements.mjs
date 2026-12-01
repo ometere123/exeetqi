@@ -40,14 +40,33 @@ export async function openAgreements(file) {
       sha256 TEXT NOT NULL, ciphertext BLOB NOT NULL, created_at TEXT NOT NULL,
       UNIQUE (agreement_id, sha256)
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS deposit_recovery (
+      deposit_id TEXT PRIMARY KEY REFERENCES deposits(id),
+      request_message TEXT NOT NULL, request_signature TEXT NOT NULL, requested_at TEXT NOT NULL,
+      release_message TEXT, release_signature TEXT, released_at TEXT, release_sha256 TEXT, release_ciphertext BLOB,
+      recovery_message TEXT, recovery_signature TEXT, recovered_at TEXT
+    ) STRICT;
   `);
   const list = db.prepare(`SELECT * FROM agreements WHERE owner = ? OR supplier = ? OR trustee = ? ORDER BY created_at DESC, id LIMIT 100`);
   const insert = db.prepare(`INSERT INTO agreements(id, title, owner, supplier, trustee, created_at) VALUES (?, ?, ?, ?, ?, ?)`);
   const agreement = db.prepare("SELECT * FROM agreements WHERE id = ?");
   const deposits = db.prepare(`SELECT d.id, d.sha256, d.created_at, length(d.ciphertext) AS bytes,
-    a.content_sha256, a.recorded_at AS attested_at FROM deposits d LEFT JOIN deposit_attestations a ON a.deposit_id = d.id
+    a.content_sha256, a.recorded_at AS attested_at, r.requested_at, r.released_at, r.release_sha256, r.recovered_at
+    FROM deposits d LEFT JOIN deposit_attestations a ON a.deposit_id = d.id LEFT JOIN deposit_recovery r ON r.deposit_id = d.id
     WHERE d.agreement_id = ? ORDER BY d.created_at DESC, d.id`);
   const getAttestation = db.prepare("SELECT * FROM deposit_attestations WHERE deposit_id = ?");
+  const getRecovery = db.prepare(`SELECT requested_at, released_at, release_sha256, recovered_at FROM deposit_recovery WHERE deposit_id = ?`);
+  const getRelease = db.prepare("SELECT release_ciphertext, release_sha256 FROM deposit_recovery WHERE deposit_id = ? AND released_at IS NOT NULL");
+  const recoveryProof = db.prepare(`SELECT request_message, request_signature, requested_at, release_message, release_signature, released_at,
+    recovery_message, recovery_signature, recovered_at FROM deposit_recovery WHERE deposit_id = ?`);
+  const writeRecovery = {
+    request: db.prepare(`INSERT INTO deposit_recovery(deposit_id, request_message, request_signature, requested_at)
+      VALUES (?, ?, ?, ?) ON CONFLICT(deposit_id) DO NOTHING`),
+    release: db.prepare(`UPDATE deposit_recovery SET release_message = ?, release_signature = ?, released_at = ?, release_sha256 = ?, release_ciphertext = ?
+      WHERE deposit_id = ? AND released_at IS NULL`),
+    confirm: db.prepare(`UPDATE deposit_recovery SET recovery_message = ?, recovery_signature = ?, recovered_at = ?
+      WHERE deposit_id = ? AND released_at IS NOT NULL AND recovered_at IS NULL`),
+  };
   const insertAttestation = db.prepare(`INSERT INTO deposit_attestations(deposit_id, trustee, content_sha256, message, signature, recorded_at)
     VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(deposit_id) DO NOTHING`);
   const existingDeposit = db.prepare("SELECT id, sha256, created_at, length(ciphertext) AS bytes FROM deposits WHERE agreement_id = ? AND sha256 = ?");
@@ -60,6 +79,18 @@ export async function openAgreements(file) {
     listDeposits(id) { return deposits.all(id); },
     getDeposit(agreementId, id) { return deposit.get(id, agreementId); },
     getAttestation(id) { return getAttestation.get(id); },
+    getRecovery(id) { return getRecovery.get(id); },
+    getRelease(id) { return getRelease.get(id); },
+    getRecoveryProof(id) { return recoveryProof.get(id); },
+    recordRecovery(challenge, signature, ciphertext) {
+      const { action, depositId, message, releaseDigest } = challenge;
+      const signed = JSON.stringify(signature);
+      const now = new Date().toISOString();
+      const result = action === "request" ? writeRecovery.request.run(depositId, message, signed, now)
+        : action === "release" ? writeRecovery.release.run(message, signed, now, releaseDigest, ciphertext, depositId)
+        : writeRecovery.confirm.run(message, signed, now, depositId);
+      return result.changes ? getRecovery.get(depositId) : null;
+    },
     attest({ depositId, address, contentDigest, message }, signature) {
       const attestedAt = new Date().toISOString();
       const { changes } = insertAttestation.run(depositId, address, contentDigest, message, JSON.stringify(signature), attestedAt);

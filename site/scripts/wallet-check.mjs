@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { verifyMessageWithChain } from "@qorechain/qoresign/network";
 import { parseEnvelope, recipientHint } from "@qorechain/qoreseal";
 import { fetchMlkemPublicKey } from "@qorechain/qoreseal/network";
@@ -10,7 +10,8 @@ const sessions = new Map();
 const lifetime = 180_000;
 const sessionLifetime = 1800;
 const packageLimit = 5 * 1024 * 1024 + 4096;
-const depositRoutes = new Set(["list-deposits", "add-deposit", "get-deposit", "prepare-attestation", "record-attestation"]);
+const recoveryRoutes = new Set(["prepare-recovery", "record-recovery", "get-release", "get-recovery-proof"]);
+const depositRoutes = new Set(["list-deposits", "add-deposit", "get-deposit", "prepare-attestation", "record-attestation", ...recoveryRoutes]);
 const sha256 = /^[\da-f]{64}$/;
 const fetchWithTimeout = (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(12_000) });
 
@@ -37,6 +38,94 @@ async function readJson(req, limit = 16_384) {
   return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
 
+function envelopeBytes(ciphertext) {
+  if (typeof ciphertext !== "string") throw Error("Choose a QoreSeal envelope.");
+  const bytes = Buffer.from(ciphertext, "base64");
+  if (bytes.length > packageLimit || bytes.toString("base64") !== ciphertext) throw Error("Invalid envelope encoding or size.");
+  return bytes;
+}
+
+async function checkRecipient(bytes, address) {
+  const envelope = parseEnvelope(bytes);
+  if (envelope.mode !== "hybrid" || envelope.anonymous || envelope.entries.length !== 1) throw Error("Expected one named hybrid recipient.");
+  const key = await fetchMlkemPublicKey({ rest, address, fetch: fetchWithTimeout });
+  if (!Buffer.from(envelope.entries[0].hint).equals(recipientHint(envelope.salt, key))) throw Error("Envelope recipient does not match the current Diana key.");
+}
+
+async function handleRecovery(req, res, operation, payload, origin, agreements, item, session) {
+  const { action, depositId } = payload;
+  const record = typeof depositId === "string" ? agreements.getDeposit(item.id, depositId) : null;
+  if (!record) return json(res, 404, { error: "Deposit unavailable." });
+  const attestation = agreements.getAttestation(depositId);
+  if (!attestation) return json(res, 409, { error: "Trustee integrity attestation is required before recovery." });
+  if (operation === "get-recovery-proof") {
+    const recovery = agreements.getRecoveryProof(depositId);
+    const entry = (signer, message, signature) => message ? { signer, message, signature: JSON.parse(signature) } : null;
+    return json(res, 200, { schema: "exeetqi.recovery-proof.v1", chainId, agreementId: item.id, depositId,
+      attestation: entry(item.trustee, attestation.message, attestation.signature),
+      request: entry(item.owner, recovery?.request_message, recovery?.request_signature),
+      release: entry(item.trustee, recovery?.release_message, recovery?.release_signature),
+      confirmation: entry(item.owner, recovery?.recovery_message, recovery?.recovery_signature),
+    });
+  }
+  if (operation === "get-release") {
+    if (session.address !== item.owner) return json(res, 403, { error: "Only the owner can download the release." });
+    const release = agreements.getRelease(depositId);
+    if (!release) return json(res, 404, { error: "Release unavailable." });
+    return json(res, 200, { ciphertext: Buffer.from(release.release_ciphertext).toString("base64"), sha256: release.release_sha256 });
+  }
+  if (!["request", "release", "confirm"].includes(action)) return json(res, 400, { error: "Unknown recovery action." });
+  if (session.address !== (action === "release" ? item.trustee : item.owner)) return json(res, 403, { error: "Your wallet cannot perform this recovery action." });
+  const recovery = agreements.getRecovery(depositId);
+  if (action === "request" ? !!recovery : action === "release" ? !recovery || recovery.released_at : !recovery?.released_at || recovery.recovered_at) {
+    return json(res, 409, { error: "This recovery action is unavailable or already recorded." });
+  }
+  if (operation === "prepare-recovery") {
+    const now = Date.now();
+    for (const [key, pending] of challenges) if (pending.expires <= now) challenges.delete(key);
+    if (challenges.size >= 128) return json(res, 429, { error: "Too many active signature requests. Try again shortly." });
+    if (action === "release" && (typeof payload.releaseDigest !== "string" || !sha256.test(payload.releaseDigest))) {
+      return json(res, 400, { error: "A release envelope SHA-256 is required." });
+    }
+    if (action === "confirm" && payload.contentDigest !== attestation.content_sha256) {
+      return json(res, 422, { error: "The recovered package SHA-256 does not match the trustee’s attestation." });
+    }
+    const releaseDigest = action === "release" ? payload.releaseDigest : recovery?.release_sha256;
+    const id = randomUUID();
+    const statement = {
+      request: "I request recovery of this deposit for the owner address shown above.",
+      release: "I authorize release of the encrypted package to the owner address shown above.",
+      confirm: "I recovered the package and verified that its SHA-256 matches the trustee’s attestation. This confirms package recovery only.",
+    }[action];
+    const message = [`Exeetqi recovery ${action} v1`, `Workspace: ${origin}`, `Network: ${chainId}`, `Signer: ${session.address}`,
+      `Owner: ${item.owner}`, `Trustee: ${item.trustee}`, `Agreement: ${item.id}`, `Deposit: ${depositId}`,
+      `Deposit envelope SHA-256: ${record.sha256}`, `Package SHA-256: ${attestation.content_sha256}`,
+      ...(releaseDigest ? [`Release envelope SHA-256: ${releaseDigest}`] : []), statement,
+      `Issued: ${new Date(now).toISOString()}`, `Nonce: ${id}`].join("\n");
+    challenges.set(id, { token: session.token, agreementId: item.id, depositId, action, releaseDigest, message, expires: now + lifetime });
+    return json(res, 200, { id, message });
+  }
+  const challenge = challenges.get(payload.id);
+  if (!challenge || challenge.token !== session.token || challenge.action !== action || challenge.agreementId !== item.id || challenge.depositId !== depositId) {
+    return json(res, 409, { error: "Start a new signature request for this action." });
+  }
+  challenges.delete(payload.id);
+  if (challenge.expires <= Date.now()) return json(res, 409, { error: "The recovery signature request expired." });
+  let bytes;
+  if (action === "release") {
+    try {
+      bytes = envelopeBytes(payload.ciphertext);
+      if (createHash("sha256").update(bytes).digest("hex") !== challenge.releaseDigest) throw Error("The submitted release differs from the signed envelope.");
+      await checkRecipient(bytes, item.owner);
+    } catch (error) { return json(res, 422, { error: error.message || "The release envelope could not be verified." }); }
+  }
+  await verifyMessageWithChain({ rest, chainId, signer: session.address, data: challenge.message,
+    signature: payload.signature, requirePq: true, fetch: fetchWithTimeout });
+  if (!activeSession(req)) return json(res, 401, { error: "Sign in again to record this action." });
+  const result = agreements.recordRecovery(challenge, payload.signature, bytes);
+  return result ? json(res, 201, { recovery: result }) : json(res, 409, { error: "The recovery state has already changed. Reload the agreement." });
+}
+
 export async function walletCheck(req, res, route, origin, agreements) {
   if (route === "/api/wallet-check/available" && req.method === "GET") return json(res, 200, { available: true, agreements: !!agreements });
   if (req.method !== "POST" || req.headers.origin !== origin || req.headers.host !== new URL(origin).host || req.headers["content-type"] !== "application/json") {
@@ -45,8 +134,9 @@ export async function walletCheck(req, res, route, origin, agreements) {
   try {
     const operation = route.split("/").at(-1);
     const session = activeSession(req);
-    if (operation === "add-deposit" && !session) return json(res, 401, { error: "Sign a new message before publishing a deposit." });
-    const payload = await readJson(req, operation === "add-deposit" ? Math.ceil(packageLimit * 4 / 3) + 1024 : undefined);
+    const mayUpload = operation === "add-deposit" || operation === "record-recovery";
+    if (mayUpload && !session) return json(res, 401, { error: "Sign in before publishing an envelope." });
+    const payload = await readJson(req, mayUpload ? Math.ceil(packageLimit * 4 / 3) + 16_384 : undefined);
     if (route === "/api/wallet-check/end-session") {
       sessions.delete(activeSession(req)?.token);
       return json(res, 200, { ended: true });
@@ -62,6 +152,7 @@ export async function walletCheck(req, res, route, origin, agreements) {
       const { agreementId } = payload;
       const item = typeof agreementId === "string" ? agreements.get(agreementId) : null;
       if (!item || ![item.owner, item.supplier, item.trustee].includes(session.address)) return json(res, 404, { error: "Agreement unavailable." });
+      if (recoveryRoutes.has(operation)) return await handleRecovery(req, res, operation, payload, origin, agreements, item, session);
       if (operation === "list-deposits") return json(res, 200, { deposits: agreements.listDeposits(agreementId) });
       if (operation === "prepare-attestation" || operation === "record-attestation") {
         if (session.address !== item.trustee) return json(res, 403, { error: "Only the assigned trustee can attest to this deposit." });
@@ -84,7 +175,7 @@ export async function walletCheck(req, res, route, origin, agreements) {
           return json(res, 200, { id, message });
         }
         const challenge = challenges.get(payload.id);
-        if (!challenge || challenge.token !== session.token || challenge.agreementId !== agreementId || challenge.depositId !== record.id) {
+        if (!challenge || challenge.action || challenge.token !== session.token || challenge.agreementId !== agreementId || challenge.depositId !== record.id) {
           return json(res, 409, { error: "Start a new attestation for this deposit." });
         }
         challenges.delete(payload.id);
@@ -103,12 +194,8 @@ export async function walletCheck(req, res, route, origin, agreements) {
       }
       if (session.address !== item.supplier) return json(res, 403, { error: "Only the assigned supplier can publish deposits." });
       try {
-        const bytes = Buffer.from(payload.ciphertext, "base64");
-        if (bytes.length > packageLimit || bytes.toString("base64") !== payload.ciphertext) throw Error("Invalid encoding");
-        const envelope = parseEnvelope(bytes);
-        if (envelope.mode !== "hybrid" || envelope.anonymous || envelope.entries.length !== 1) throw Error("Expected one named hybrid recipient");
-        const key = await fetchMlkemPublicKey({ rest, address: item.trustee, fetch: fetchWithTimeout });
-        if (!Buffer.from(envelope.entries[0].hint).equals(recipientHint(envelope.salt, key))) throw Error("Recipient hint mismatch");
+        const bytes = envelopeBytes(payload.ciphertext);
+        await checkRecipient(bytes, item.trustee);
         if (!activeSession(req)) return json(res, 401, { error: "Sign a new message before publishing a deposit." });
         return json(res, 201, { deposit: agreements.addDeposit(agreementId, bytes) });
       } catch {

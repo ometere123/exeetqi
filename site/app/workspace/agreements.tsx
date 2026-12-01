@@ -72,7 +72,7 @@ export function Agreements({ address, post, onSessionExpired, signAttestation }:
           return <li className="space-y-3 border border-line p-3" key={agreement.id}>
             <strong className="break-words">{agreement.title}</strong>
             <p>Your role {role}</p>
-            <Deposits address={address} agreementId={agreement.id} role={role} post={post} signAttestation={signAttestation} />
+            <Deposits address={address} owner={agreement.owner} agreementId={agreement.id} role={role} post={post} signAttestation={signAttestation} />
           </li>;
         })}
       </ul>
