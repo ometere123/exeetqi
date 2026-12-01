@@ -125,7 +125,6 @@ export const ReportSchema = z.object({
     }
     if (e.anchorState === "PREPARED" && e.txHash) bad(`${at}: PREPARED must not have a txHash`);
     if (["SIGNED", "BROADCAST", "CONFIRMED"].includes(e.anchorState) && !e.txHash) bad(`${at}: ${e.anchorState} needs a txHash`);
-    if (e.type !== "DEPOSIT" && e.depositCommitment) bad(`${at}: only DEPOSIT carries depositCommitment`);
     const prevOk = i === 0 ? e.prevEventHash === null : e.prevEventHash === r.events[i - 1]!.eventHash;
     if (!prevOk && r.dimensions.d1.state !== "FAIL") bad(`${at}: prevEventHash does not link to the previous event but d1 is not FAIL`);
   });

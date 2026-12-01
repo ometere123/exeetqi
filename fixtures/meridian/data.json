@@ -1,0 +1,6 @@
+{
+  "company": "Meridian Billing",
+  "invoices": [
+    { "id": "INV-001", "totalMinor": 8500, "currency": "USD" }
+  ]
+}

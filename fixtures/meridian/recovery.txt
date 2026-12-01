@@ -1,0 +1,4 @@
+Meridian Billing recovery notes
+1. Install Node.js 22.
+2. Run: node app.mjs   (PORT env selects the loopback port; default 18180)
+3. Check: GET /health returns {"status":"ok"}; GET /invoices/INV-001 returns the invoice.
