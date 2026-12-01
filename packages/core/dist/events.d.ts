@@ -33,46 +33,46 @@ export declare const EventBodySchema: z.ZodObject<{
     keyFingerprint: z.ZodNullable<z.ZodString>;
     eventSalt: z.ZodString;
 }, "strict", z.ZodTypeAny, {
-    type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
     schema: "exeetqi.event.v1";
+    type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
+    chainId: string;
+    caseId: string;
+    depositId: string;
+    opId: string;
     actor: string;
     prevEventHash: string | null;
-    result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
     contentDigest: string | null;
     depositCommitment: string | null;
-    caseId: string;
-    chainId: string;
+    envelopeHash: string | null;
+    relatedEventHash: string | null;
+    result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+    testSpecDigest: string | null;
     checks: {
         id: string;
         passed: boolean;
     }[];
-    depositId: string;
-    opId: string;
-    envelopeHash: string | null;
-    relatedEventHash: string | null;
-    testSpecDigest: string | null;
     recipientAddress: string | null;
     keyFingerprint: string | null;
     eventSalt: string;
 }, {
-    type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
     schema: "exeetqi.event.v1";
+    type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
+    chainId: string;
+    caseId: string;
+    depositId: string;
+    opId: string;
     actor: string;
     prevEventHash: string | null;
-    result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
     contentDigest: string | null;
     depositCommitment: string | null;
-    caseId: string;
-    chainId: string;
+    envelopeHash: string | null;
+    relatedEventHash: string | null;
+    result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+    testSpecDigest: string | null;
     checks: {
         id: string;
         passed: boolean;
     }[];
-    depositId: string;
-    opId: string;
-    envelopeHash: string | null;
-    relatedEventHash: string | null;
-    testSpecDigest: string | null;
     recipientAddress: string | null;
     keyFingerprint: string | null;
     eventSalt: string;
@@ -141,46 +141,46 @@ export declare const ProofSchema: z.ZodObject<{
         keyFingerprint: z.ZodNullable<z.ZodString>;
         eventSalt: z.ZodString;
     }, "strict", z.ZodTypeAny, {
-        type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
         schema: "exeetqi.event.v1";
+        type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
+        chainId: string;
+        caseId: string;
+        depositId: string;
+        opId: string;
         actor: string;
         prevEventHash: string | null;
-        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
         contentDigest: string | null;
         depositCommitment: string | null;
-        caseId: string;
-        chainId: string;
+        envelopeHash: string | null;
+        relatedEventHash: string | null;
+        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+        testSpecDigest: string | null;
         checks: {
             id: string;
             passed: boolean;
         }[];
-        depositId: string;
-        opId: string;
-        envelopeHash: string | null;
-        relatedEventHash: string | null;
-        testSpecDigest: string | null;
         recipientAddress: string | null;
         keyFingerprint: string | null;
         eventSalt: string;
     }, {
-        type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
         schema: "exeetqi.event.v1";
+        type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
+        chainId: string;
+        caseId: string;
+        depositId: string;
+        opId: string;
         actor: string;
         prevEventHash: string | null;
-        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
         contentDigest: string | null;
         depositCommitment: string | null;
-        caseId: string;
-        chainId: string;
+        envelopeHash: string | null;
+        relatedEventHash: string | null;
+        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+        testSpecDigest: string | null;
         checks: {
             id: string;
             passed: boolean;
         }[];
-        depositId: string;
-        opId: string;
-        envelopeHash: string | null;
-        relatedEventHash: string | null;
-        testSpecDigest: string | null;
         recipientAddress: string | null;
         keyFingerprint: string | null;
         eventSalt: string;
@@ -193,12 +193,12 @@ export declare const ProofSchema: z.ZodObject<{
             publicKey: z.ZodString;
             signature: z.ZodString;
         }, "strip", z.ZodTypeAny, {
-            publicKey: string;
             keyType: string;
+            publicKey: string;
             signature: string;
         }, {
-            publicKey: string;
             keyType: string;
+            publicKey: string;
             signature: string;
         }>;
         pq: z.ZodOptional<z.ZodObject<{
@@ -218,12 +218,12 @@ export declare const ProofSchema: z.ZodObject<{
             publicKey: z.ZodString;
             signature: z.ZodString;
         }, "strip", z.ZodTypeAny, {
-            publicKey: string;
             keyType: string;
+            publicKey: string;
             signature: string;
         }, {
-            publicKey: string;
             keyType: string;
+            publicKey: string;
             signature: string;
         }>;
         pq: z.ZodOptional<z.ZodObject<{
@@ -243,12 +243,12 @@ export declare const ProofSchema: z.ZodObject<{
             publicKey: z.ZodString;
             signature: z.ZodString;
         }, "strip", z.ZodTypeAny, {
-            publicKey: string;
             keyType: string;
+            publicKey: string;
             signature: string;
         }, {
-            publicKey: string;
             keyType: string;
+            publicKey: string;
             signature: string;
         }>;
         pq: z.ZodOptional<z.ZodObject<{
@@ -297,24 +297,24 @@ export declare const ProofSchema: z.ZodObject<{
     }>>;
 }, "strict", z.ZodTypeAny, {
     event: {
-        type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
         schema: "exeetqi.event.v1";
+        type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
+        chainId: string;
+        caseId: string;
+        depositId: string;
+        opId: string;
         actor: string;
         prevEventHash: string | null;
-        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
         contentDigest: string | null;
         depositCommitment: string | null;
-        caseId: string;
-        chainId: string;
+        envelopeHash: string | null;
+        relatedEventHash: string | null;
+        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+        testSpecDigest: string | null;
         checks: {
             id: string;
             passed: boolean;
         }[];
-        depositId: string;
-        opId: string;
-        envelopeHash: string | null;
-        relatedEventHash: string | null;
-        testSpecDigest: string | null;
         recipientAddress: string | null;
         keyFingerprint: string | null;
         eventSalt: string;
@@ -323,8 +323,8 @@ export declare const ProofSchema: z.ZodObject<{
     signature: {
         signatureType: string;
         classical: {
-            publicKey: string;
             keyType: string;
+            publicKey: string;
             signature: string;
         };
         pq?: z.objectOutputType<{
@@ -349,24 +349,24 @@ export declare const ProofSchema: z.ZodObject<{
     } | undefined;
 }, {
     event: {
-        type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
         schema: "exeetqi.event.v1";
+        type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
+        chainId: string;
+        caseId: string;
+        depositId: string;
+        opId: string;
         actor: string;
         prevEventHash: string | null;
-        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
         contentDigest: string | null;
         depositCommitment: string | null;
-        caseId: string;
-        chainId: string;
+        envelopeHash: string | null;
+        relatedEventHash: string | null;
+        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+        testSpecDigest: string | null;
         checks: {
             id: string;
             passed: boolean;
         }[];
-        depositId: string;
-        opId: string;
-        envelopeHash: string | null;
-        relatedEventHash: string | null;
-        testSpecDigest: string | null;
         recipientAddress: string | null;
         keyFingerprint: string | null;
         eventSalt: string;
@@ -375,8 +375,8 @@ export declare const ProofSchema: z.ZodObject<{
     signature: {
         signatureType: string;
         classical: {
-            publicKey: string;
             keyType: string;
+            publicKey: string;
             signature: string;
         };
         pq?: z.objectInputType<{

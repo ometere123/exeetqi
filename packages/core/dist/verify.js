@@ -1,16 +1,17 @@
 // Independent verifier: five dimensions, reported separately, emitted as the shared exeetqi.report.v1 contract.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { bundleFromDir, parseBundle } from "./bundle.js";
-import { EXIT, ExqError, fail } from "./errors.js";
-import { checkProofMath, eventHash, memoFor, parseProof } from "./events.js";
+import { EXIT, fail } from "./errors.js";
+import { checkProofMath, eventHash, parseProof } from "./events.js";
 import { parseReport } from "./contract.js";
+import { anchorProblems } from "./anchor-check.js";
 import { PINNED_FIXTURE_ID } from "./pinned.js";
-import { runPinnedFixture, testSpecDigest } from "./runner.js";
-import { checkTransition } from "./store.js";
+import { REQUIRED_TEST_CHECKS, runPinnedFixture, testSpecDigest } from "./runner.js";
+import { ACTOR_ROLE, MAX_CASE_ENTRIES, MAX_PROOF_BYTES, checkTransition, decodeEnvelopeText, readBounded } from "./store.js";
 import { fingerprintOf } from "./vault.js";
-import { unb64 } from "./util.js";
-export const VERIFIER_VERSION = "exeetqi-verifier/0.1.0";
+import { sha256Hex, unb64 } from "./util.js";
+export const VERIFIER_VERSION = "exeetqi-verifier/0.2.0";
 export const EXPLORER_TX = "https://dashboard.qorechain.io/explorer/tx/";
 const pass = (id, label, detail) => ({ id, label, state: "pass", ...(detail ? { detail } : {}) });
 const skip = (id, label, detail) => ({ id, label, state: "skipped", detail });
@@ -19,7 +20,9 @@ function loadProofs(dir) {
     if (!existsSync(dir) || !statSync(dir).isDirectory())
         fail("EXQ-800", `not a directory: ${dir}`, EXIT.VALIDATION);
     const files = readdirSync(dir).filter((f) => f.endsWith(".exq")).sort();
-    return files.map((f) => parseProof(readFileSync(join(dir, f))));
+    if (files.length > MAX_CASE_ENTRIES)
+        fail("EXQ-809", `more than ${MAX_CASE_ENTRIES} events`, EXIT.VALIDATION);
+    return files.map((f) => parseProof(readBounded(join(dir, f), MAX_PROOF_BYTES)));
 }
 export async function verifyDir(o) {
     const proofs = loadProofs(o.dir);
@@ -28,11 +31,10 @@ export async function verifyDir(o) {
     const limits = [];
     const first = proofs[0]?.event;
     const caseId = first?.caseId ?? "(none)", chainId = first?.chainId ?? o.chain?.chainId ?? "(unknown)";
-    // ---- D1: maths ----
+    // ---- D1: maths, links, lifecycle consistency, supplied ciphertext ----
     const d1 = [];
     if (proofs.length === 0)
         d1.push(pass("no-events", "No events found in this folder; nothing to check"));
-    let prev;
     proofs.forEach((p, i) => {
         const m = checkProofMath(p);
         if (m.ok)
@@ -40,55 +42,83 @@ export async function verifyDir(o) {
         else
             for (const pr of m.problems)
                 d1.push(bad(`event-${i}-${pr.id}`, `Event ${i} (${p.event.type}): ${pr.detail}`, pr.expected, pr.actual));
-        const t = checkTransition(prev, p);
+        const t = checkTransition(proofs.slice(0, i), p);
         if (t === null)
-            d1.push(pass(`event-${i}-link`, `Event ${i}: previous hash and transition are legal`));
+            d1.push(pass(`event-${i}-link`, `Event ${i}: previous hash, deposit identity, digest, commitment, signer role and transition are consistent`));
         else
-            d1.push(bad(`event-${i}-link`, `Event ${i} (${p.event.type}): ${t.message}`, prev ? eventHash(prev.event) : "null", p.event.prevEventHash ?? "null", t.code));
-        prev = p;
+            d1.push(bad(`event-${i}-link`, `Event ${i} (${p.event.type}): ${t.message}`, i ? eventHash(proofs[i - 1].event) : "null", p.event.prevEventHash ?? "null", t.code));
+        // A DEPOSIT that records a failed vendor smoke test is disclosed, never hidden.
+        if (p.event.type === "DEPOSIT" && p.event.checks.some((c) => c.id === "smoke-test" && !c.passed))
+            limits.push(`Event ${i} (DEPOSIT) records that the vendor's local smoke test did NOT pass (a baseline deposit).`);
+    });
+    // Ciphertext supplied next to the events is checked against the anchored envelope hashes; absent ciphertext is reported as absent.
+    const envDir = join(o.dir, "envelopes");
+    proofs.forEach((p, i) => {
+        const e = p.event;
+        const isCipher = (e.type === "DEPOSIT" || (e.type === "RELEASE" && e.result === "APPROVE")) && e.envelopeHash;
+        if (!isCipher)
+            return;
+        const f = join(envDir, `${e.envelopeHash}.qoreseal`);
+        if (!existsSync(f)) {
+            limits.push(`Ciphertext for event ${i} (${e.type}) was not supplied: its envelope hash is anchored but was not independently checked.`);
+            return;
+        }
+        let actual = "unreadable";
+        try {
+            actual = sha256Hex(decodeEnvelopeText(readBounded(f, 8 * 1024 * 1024).toString("utf8")));
+        }
+        catch { /* reported below */ }
+        d1.push(actual === e.envelopeHash ? pass(`event-${i}-ciphertext`, `Event ${i} (${e.type}): supplied ciphertext hashes to the anchored envelope hash`) : bad(`event-${i}-ciphertext`, `Event ${i} (${e.type}): supplied ciphertext hashes to the anchored envelope hash`, e.envelopeHash, actual));
     });
     const d1State = d1.some((c) => c.state === "fail") ? "FAIL" : "VALID";
-    // ---- D2: identity ----
+    // ---- D2: identity (every event, not just the last per signer) ----
     const d2 = [];
-    const signers = new Map();
-    proofs.forEach((p) => signers.set(p.event.actor, p));
-    for (const [addr, p] of signers) {
-        const party = o.roster.parties.find((x) => x.address === addr);
+    proofs.forEach((p, i) => {
+        const party = o.roster.parties.find((x) => x.address === p.event.actor);
         const fp = fingerprintOf(unb64(p.signerKeys.pqPublicKey));
+        const want = ACTOR_ROLE[p.event.type];
+        const lab = `Event ${i} (${p.event.type})`;
         if (!party)
-            d2.push(bad(`roster-${addr.slice(-6)}`, `Signer ${addr} is in the pinned roster`, "listed in roster", "not listed"));
+            d2.push(bad(`event-${i}-roster`, `${lab}: signer is in the pinned roster`, "listed in roster", p.event.actor));
+        else if (party.role !== want)
+            d2.push(bad(`event-${i}-role`, `${lab}: signed by the ${want}`, want, party.role));
         else if (party.fingerprint !== fp)
-            d2.push(bad(`roster-${addr.slice(-6)}`, `${party.role}: signing key matches the pinned fingerprint`, party.fingerprint, fp));
+            d2.push(bad(`event-${i}-key`, `${lab}: signing key matches the pinned fingerprint`, party.fingerprint, fp));
         else
-            d2.push(pass(`roster-${addr.slice(-6)}`, `${party.role} ${addr.slice(0, 10)}…: signing key matches the pinned fingerprint`));
-    }
-    let d2Chain = "UNVERIFIED";
-    const txCache = new Map();
-    const d3 = [];
-    const confirmedAt = new Map();
+            d2.push(pass(`event-${i}-roster`, `${lab}: ${party.role} ${p.event.actor.slice(0, 10)}…, signing key matches the pinned fingerprint`));
+    });
+    let allChainKeysMatch = false;
     if (chainWanted && proofs.length) {
         try {
-            let allMatch = true, anyMismatch = false;
-            for (const [addr, p] of signers) {
-                const k = await o.chain.pqKey(addr);
-                const party = o.roster.parties.find((x) => x.address === addr);
-                if (!party)
+            const seen = new Map();
+            let all = true;
+            for (const p of proofs) {
+                const key = `${p.event.actor}|${p.signerKeys.pqPublicKey}`;
+                if (seen.has(key))
                     continue;
-                if (!k.registered || !k.publicKey) {
-                    d2.push(bad(`chain-key-${addr.slice(-6)}`, `${party.role}: ML-DSA-87 key registered on chain`, "registered", "not registered"));
-                    allMatch = false;
-                    anyMismatch = true;
+                const k = await o.chain.pqKey(p.event.actor);
+                const party = o.roster.parties.find((x) => x.address === p.event.actor);
+                if (!party) {
+                    seen.set(key, false);
                     continue;
                 }
-                if (Buffer.from(k.publicKey).equals(Buffer.from(unb64(p.signerKeys.pqPublicKey))))
-                    d2.push(pass(`chain-key-${addr.slice(-6)}`, `${party.role}: signing key equals the key registered on chain`));
+                if (!k.registered || !k.publicKey) {
+                    all = false;
+                    seen.set(key, false);
+                    d2.push(bad(`chain-key-${p.event.actor.slice(-6)}`, `${party.role}: ML-DSA-87 key registered on chain`, "registered", "not registered"));
+                    continue;
+                }
+                const same = Buffer.from(k.publicKey).equals(Buffer.from(unb64(p.signerKeys.pqPublicKey)));
+                seen.set(key, same);
+                if (same)
+                    d2.push(pass(`chain-key-${p.event.actor.slice(-6)}`, `${party.role}: signing key equals the key registered on chain now`));
                 else {
-                    allMatch = false;
-                    d2.push(skip(`chain-key-${addr.slice(-6)}`, `${party.role}: registered key differs from the signing key`, "The current registry key differs from the key that signed. Historical identity is not established by this check; this is UNVERIFIED, not a pass and not proof of forgery."));
+                    all = false;
+                    d2.push(skip(`chain-key-${p.event.actor.slice(-6)}`, `${party.role}: an event's signing key differs from the key registered now`, "The current registry key differs from a key that signed. Historical identity is not established by this check; this is UNVERIFIED, not a pass and not proof of forgery."));
                 }
             }
-            if (allMatch && !anyMismatch && !d2.some((c) => c.state === "fail"))
-                d2Chain = "VERIFIED";
+            allChainKeysMatch = all;
+            limits.push("Identity (D2) compares each signing key with the key registered on chain NOW; it does not prove which key was registered when the event was signed.");
         }
         catch (e) {
             chainReachable = false;
@@ -97,37 +127,17 @@ export async function verifyDir(o) {
     }
     else if (proofs.length)
         d2.push(skip("chain-key", "Each signer's key equals the on-chain ML-DSA-87 key", "Chain not queried (offline). Not a failure."));
-    const d2State = d2.some((c) => c.state === "fail") ? "FAIL" : d2Chain === "VERIFIED" && proofs.length ? "VERIFIED" : "UNVERIFIED";
-    // ---- D3: anchoring ----
+    const d2State = d2.some((c) => c.state === "fail") ? "FAIL" : allChainKeysMatch && chainReachable && proofs.length && !d2.some((c) => c.state === "skipped") ? "VERIFIED" : "UNVERIFIED";
+    // ---- D3: anchoring (shared definition with import) ----
+    const d3 = [];
+    const confirmedAt = new Map();
     let d3State = "UNVERIFIED";
     if (chainWanted && chainReachable && proofs.length) {
         try {
             for (let i = 0; i < proofs.length; i++) {
                 const p = proofs[i];
-                if (!p.anchor) {
-                    d3.push(skip(`event-${i}-tx`, `Event ${i} (${p.event.type}): anchor transaction`, "Proof carries no anchor; the event is not confirmed."));
-                    continue;
-                }
-                const tx = await o.chain.getTx(p.anchor.txHash);
-                txCache.set(p.anchor.txHash, tx);
-                if (!tx) {
-                    d3.push(bad(`event-${i}-tx`, `Event ${i}: anchor transaction exists on chain`, p.anchor.txHash, "not found"));
-                    continue;
-                }
-                const want = memoFor(eventHash(p.event));
-                const problems = [];
-                if (tx.code !== 0)
-                    problems.push(bad(`event-${i}-code`, `Event ${i}: transaction code is 0`, "0", String(tx.code), tx.rawLog));
-                if (tx.memo !== want)
-                    problems.push(bad(`event-${i}-memo`, `Event ${i}: memo equals exq1:<full event hash>`, want, tx.memo));
-                if (!tx.senders.includes(p.event.actor))
-                    problems.push(bad(`event-${i}-sender`, `Event ${i}: sender equals the actor`, p.event.actor, tx.senders.join(",") || "none"));
-                if (tx.height !== p.anchor.height)
-                    problems.push(bad(`event-${i}-height`, `Event ${i}: block height equals the proof's`, String(p.anchor.height), String(tx.height)));
-                const hv = tx.events.find((ev) => ev.type === "pqc_hybrid_verify");
-                const attr = (k) => hv?.attributes?.find((a) => a.key === k)?.value;
-                if (!hv || attr("status") !== "verified" || attr("address") !== p.event.actor)
-                    problems.push(bad(`event-${i}-hybrid`, `Event ${i}: chain emitted a hybrid verification event for the actor`, `pqc_hybrid_verify address=${p.event.actor} status=verified`, hv ? `address=${attr("address")} status=${attr("status")}` : "no pqc_hybrid_verify event"));
+                const tx = p.anchor ? await o.chain.getTx(p.anchor.txHash) : null;
+                const problems = anchorProblems(tx, p, `Event ${i} (${p.event.type})`, `event-${i}`);
                 if (problems.length)
                     d3.push(...problems);
                 else {
@@ -145,20 +155,29 @@ export async function verifyDir(o) {
     }
     if (d3State === "UNVERIFIED" && d3.length === 0 && proofs.length)
         d3.push(skip("tx", "Transactions exist with code 0, exact memo and expected sender", chainWanted ? "Chain unreachable. Not a failure." : "Chain not queried (offline). Not a failure."));
-    // ---- D4: trustee-attested restoration ----
+    // ---- D4: trustee-attested restoration (complete check vector required) ----
     const d4 = [];
     let d4State = "NOT RUN";
     const dep = [...proofs].reverse().find((p) => p.event.type === "DEPOSIT");
     const test = dep && [...proofs].reverse().find((p) => p.event.type === "TEST" && p.event.depositId === dep.event.depositId);
+    const L = "Rostered trustee signed PASS for the exact digest, commitment and test spec";
     if (d1State === "FAIL")
-        d4.push(skip("trustee-pass", "Rostered trustee signed PASS for the exact digest, commitment and test spec", "Not evaluated: dimension 1 failed, so the evidence cannot be trusted."));
+        d4.push(skip("trustee-pass", L, "Not evaluated: dimension 1 failed, so the evidence cannot be trusted."));
     else if (!dep || !test)
-        d4.push(skip("trustee-pass", "Rostered trustee signed PASS for the exact digest, commitment and test spec", "No TEST event for the latest deposit."));
+        d4.push(skip("trustee-pass", L, "No TEST event for the latest deposit."));
     else {
         const e = test.event, d = dep.event;
         const trusteeOk = o.roster.parties.some((x) => x.role === "trustee" && x.address === e.actor) && d.recipientAddress === e.actor;
         const cs = [];
         cs.push(e.result === "PASS" ? pass("test-result", "Trustee's TEST result is PASS") : bad("test-result", "Trustee's TEST result is PASS", "PASS", e.result ?? "null", "Trustee restoration test failed. Failing checks: " + e.checks.filter((c) => !c.passed).map((c) => c.id).join(", ")));
+        const have = new Map(e.checks.map((c) => [c.id, c.passed]));
+        const missing = REQUIRED_TEST_CHECKS.filter((id) => !have.has(id));
+        const failing = REQUIRED_TEST_CHECKS.filter((id) => have.get(id) === false);
+        cs.push(missing.length === 0 ? pass("check-vector", "TEST carries the complete required check vector") : bad("check-vector", "TEST carries the complete required check vector", REQUIRED_TEST_CHECKS.join(", "), `missing: ${missing.join(", ")}`));
+        if (e.result === "PASS" && failing.length)
+            cs.push(bad("check-consistency", "A PASS has every required check passed", "all required checks passed", `failed: ${failing.join(", ")}`, "The trustee's PASS contradicts its own failed checks."));
+        if (e.result === "FAIL" && missing.length === 0 && failing.length === 0)
+            cs.push(bad("check-consistency", "A FAIL names at least one failed required check", "at least one failed check", "none failed", "The trustee's FAIL contradicts its own checks."));
         cs.push(trusteeOk ? pass("trustee-rostered", "TEST signed by the rostered trustee the deposit was sealed to") : bad("trustee-rostered", "TEST signed by the rostered trustee the deposit was sealed to", d.recipientAddress ?? "null", e.actor));
         cs.push(e.contentDigest === d.contentDigest ? pass("test-digest", "TEST names the exact deposited content digest") : bad("test-digest", "TEST names the exact deposited content digest", d.contentDigest ?? "null", e.contentDigest ?? "null"));
         cs.push(e.depositCommitment === d.depositCommitment ? pass("test-commitment", "TEST names the exact deposit commitment") : bad("test-commitment", "TEST names the exact deposit commitment", d.depositCommitment ?? "null", e.depositCommitment ?? "null"));
@@ -204,7 +223,6 @@ export async function verifyDir(o) {
         limits.push("Some events carry no anchor and are not confirmed.");
     limits.push("The roster file was supplied by the person running this verification; its pinning is outside this report.");
     const head = events.length ? { index: events.length - 1, eventHash: events[events.length - 1].eventHash } : null;
-    const roleOf = (a) => o.roster.parties.find((x) => x.address === a);
     const report = parseReport({
         schema: "exeetqi.report.v1", generatedAt: (o.now ?? new Date()).toISOString(), mode: "live",
         verifier: { version: VERIFIER_VERSION, chainChecked: chainWanted && chainReachable, reproduceRun },
@@ -212,10 +230,6 @@ export async function verifyDir(o) {
         dimensions: { d1: { state: d1State, checks: d1 }, d2: { state: d2State, checks: d2 }, d3: { state: d3State, checks: d3 }, d4: { state: d4State, checks: d4 }, d5: { state: d5State, checks: d5 } },
         events, limits,
     });
-    void roleOf;
-    const dims = Object.values(report.dimensions);
-    const anyFail = dims.some((d) => d.state === "FAIL");
-    const exitCode = anyFail ? EXIT.CRYPTO : chainWanted && !(chainReachable) ? EXIT.CHAIN : EXIT.OK;
-    return { report, exitCode };
+    const anyFail = Object.values(report.dimensions).some((d) => d.state === "FAIL");
+    return { report, exitCode: anyFail ? EXIT.CRYPTO : chainWanted && !chainReachable ? EXIT.CHAIN : EXIT.OK };
 }
-void ExqError;

@@ -8,7 +8,7 @@ import { signHybrid } from "@qorechain/qoresign";
 import { isSignBytesRefusal } from "@qorechain/qoresign/network";
 import { createHash } from "node:crypto";
 import { EXIT, fail } from "./errors.js";
-import { UNRESOLVED } from "./journal.js";
+import { UNRESOLVED, withLock } from "./journal.js";
 import { fromHex, sleep as realSleep, toHex } from "./util.js";
 export const CONFIRM_BUDGET_MS = 90_000;
 export const BACKOFF_MS = [2000, 4000, 8000];
@@ -28,14 +28,16 @@ export function signMsgs(acct, chain, info, msgs, memo, gas, mode, signBytesVers
 }
 /** Create the PREPARED record. Refuses while another operation of this profile is unresolved. */
 export function prepareOp(journal, acct, i) {
-    const existing = journal.get(i.opId);
-    if (existing)
-        return existing;
-    const open = journal.unresolved();
-    if (open.length)
-        fail("EXQ-502", `operation ${open[0].opId} (${open[0].type}) is ${open[0].state}; run "status"/"resume" first. No new signature while one is unresolved`, EXIT.CHAIN);
-    const now = new Date().toISOString();
-    return journal.put({ ...i, actor: acct.address, state: "PREPARED", createdAt: now, updatedAt: now });
+    return withLock(journal.dir, () => {
+        const existing = journal.get(i.opId);
+        if (existing)
+            return existing;
+        const open = journal.unresolved();
+        if (open.length)
+            fail("EXQ-502", `operation ${open[0].opId} (${open[0].type}) is ${open[0].state}; run "status"/"resume" first. No new signature while one is unresolved`, EXIT.CHAIN);
+        const now = new Date().toISOString();
+        return journal.put({ ...i, actor: acct.address, state: "PREPARED", createdAt: now, updatedAt: now });
+    });
 }
 /** Drive an operation as far as it can go; safe to call again (resume). Returns the op in its latest state. */
 export async function driveOp(journal, chain, acct, opId, clock = realClock) {

@@ -11,30 +11,30 @@ export declare const CheckSchema: z.ZodEffects<z.ZodObject<{
     actual: z.ZodOptional<z.ZodString>;
     detail: z.ZodOptional<z.ZodString>;
 }, "strict", z.ZodTypeAny, {
-    state: "pass" | "fail" | "skipped";
     id: string;
     label: string;
+    state: "pass" | "fail" | "skipped";
     expected?: string | undefined;
     actual?: string | undefined;
     detail?: string | undefined;
 }, {
-    state: "pass" | "fail" | "skipped";
     id: string;
     label: string;
+    state: "pass" | "fail" | "skipped";
     expected?: string | undefined;
     actual?: string | undefined;
     detail?: string | undefined;
 }>, {
-    state: "pass" | "fail" | "skipped";
     id: string;
     label: string;
+    state: "pass" | "fail" | "skipped";
     expected?: string | undefined;
     actual?: string | undefined;
     detail?: string | undefined;
 }, {
-    state: "pass" | "fail" | "skipped";
     id: string;
     label: string;
+    state: "pass" | "fail" | "skipped";
     expected?: string | undefined;
     actual?: string | undefined;
     detail?: string | undefined;
@@ -60,26 +60,26 @@ export declare const EventSchema: z.ZodObject<{
     height: number | null;
     type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
     actor: string;
-    eventHash: string;
     prevEventHash: string | null;
-    confirmedAt: string | null;
-    explorerUrl: string | null;
-    result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
     contentDigest: string | null;
     depositCommitment: string | null;
+    result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+    confirmedAt: string | null;
+    eventHash: string;
+    explorerUrl: string | null;
     anchorState: "PREPARED" | "SIGNED" | "BROADCAST" | "CONFIRMED" | "UNKNOWN" | "FAILED";
 }, {
     txHash: string | null;
     height: number | null;
     type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
     actor: string;
-    eventHash: string;
     prevEventHash: string | null;
-    confirmedAt: string | null;
-    explorerUrl: string | null;
-    result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
     contentDigest: string | null;
     depositCommitment: string | null;
+    result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+    confirmedAt: string | null;
+    eventHash: string;
+    explorerUrl: string | null;
     anchorState: "PREPARED" | "SIGNED" | "BROADCAST" | "CONFIRMED" | "UNKNOWN" | "FAILED";
 }>;
 export type ReportEvent = z.infer<typeof EventSchema>;
@@ -137,54 +137,54 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
                 actual: z.ZodOptional<z.ZodString>;
                 detail: z.ZodOptional<z.ZodString>;
             }, "strict", z.ZodTypeAny, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }>, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }>, "many">;
         }, "strict", z.ZodTypeAny, {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         }, {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         }>;
         d2: z.ZodObject<{
             state: z.ZodEnum<[string, string, string]>;
@@ -196,54 +196,54 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
                 actual: z.ZodOptional<z.ZodString>;
                 detail: z.ZodOptional<z.ZodString>;
             }, "strict", z.ZodTypeAny, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }>, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }>, "many">;
         }, "strict", z.ZodTypeAny, {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         }, {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         }>;
         d3: z.ZodObject<{
             state: z.ZodEnum<[string, string, string]>;
@@ -255,54 +255,54 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
                 actual: z.ZodOptional<z.ZodString>;
                 detail: z.ZodOptional<z.ZodString>;
             }, "strict", z.ZodTypeAny, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }>, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }>, "many">;
         }, "strict", z.ZodTypeAny, {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         }, {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         }>;
         d4: z.ZodObject<{
             state: z.ZodEnum<[string, string, string]>;
@@ -314,54 +314,54 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
                 actual: z.ZodOptional<z.ZodString>;
                 detail: z.ZodOptional<z.ZodString>;
             }, "strict", z.ZodTypeAny, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }>, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }>, "many">;
         }, "strict", z.ZodTypeAny, {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         }, {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         }>;
         d5: z.ZodObject<{
             state: z.ZodEnum<[string, string, string]>;
@@ -373,166 +373,166 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
                 actual: z.ZodOptional<z.ZodString>;
                 detail: z.ZodOptional<z.ZodString>;
             }, "strict", z.ZodTypeAny, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }>, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }, {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }>, "many">;
         }, "strict", z.ZodTypeAny, {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         }, {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         }>;
     }, "strict", z.ZodTypeAny, {
         d1: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d2: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d3: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d4: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d5: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
     }, {
         d1: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d2: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d3: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d4: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d5: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
     }>;
     events: z.ZodArray<z.ZodObject<{
@@ -554,26 +554,26 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
         height: number | null;
         type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
         actor: string;
-        eventHash: string;
         prevEventHash: string | null;
-        confirmedAt: string | null;
-        explorerUrl: string | null;
-        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
         contentDigest: string | null;
         depositCommitment: string | null;
+        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+        confirmedAt: string | null;
+        eventHash: string;
+        explorerUrl: string | null;
         anchorState: "PREPARED" | "SIGNED" | "BROADCAST" | "CONFIRMED" | "UNKNOWN" | "FAILED";
     }, {
         txHash: string | null;
         height: number | null;
         type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
         actor: string;
-        eventHash: string;
         prevEventHash: string | null;
-        confirmedAt: string | null;
-        explorerUrl: string | null;
-        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
         contentDigest: string | null;
         depositCommitment: string | null;
+        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+        confirmedAt: string | null;
+        eventHash: string;
+        explorerUrl: string | null;
         anchorState: "PREPARED" | "SIGNED" | "BROADCAST" | "CONFIRMED" | "UNKNOWN" | "FAILED";
     }>, "many">;
     limits: z.ZodArray<z.ZodString, "many">;
@@ -599,25 +599,25 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
         height: number | null;
         type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
         actor: string;
-        eventHash: string;
         prevEventHash: string | null;
-        confirmedAt: string | null;
-        explorerUrl: string | null;
-        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
         contentDigest: string | null;
         depositCommitment: string | null;
+        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+        confirmedAt: string | null;
+        eventHash: string;
+        explorerUrl: string | null;
         anchorState: "PREPARED" | "SIGNED" | "BROADCAST" | "CONFIRMED" | "UNKNOWN" | "FAILED";
     }[];
     mode: "live" | "fixture";
     schema: "exeetqi.report.v1";
+    chainId: string;
+    caseId: string;
     generatedAt: string;
     verifier: {
         version: string;
         chainChecked: boolean;
         reproduceRun: boolean;
     };
-    caseId: string;
-    chainId: string;
     roster: {
         address: string;
         role: "vendor" | "trustee" | "customer";
@@ -629,59 +629,59 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
     } | null;
     dimensions: {
         d1: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d2: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d3: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d4: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d5: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
     };
     limits: string[];
@@ -698,25 +698,25 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
         height: number | null;
         type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
         actor: string;
-        eventHash: string;
         prevEventHash: string | null;
-        confirmedAt: string | null;
-        explorerUrl: string | null;
-        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
         contentDigest: string | null;
         depositCommitment: string | null;
+        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+        confirmedAt: string | null;
+        eventHash: string;
+        explorerUrl: string | null;
         anchorState: "PREPARED" | "SIGNED" | "BROADCAST" | "CONFIRMED" | "UNKNOWN" | "FAILED";
     }[];
     mode: "live" | "fixture";
     schema: "exeetqi.report.v1";
+    chainId: string;
+    caseId: string;
     generatedAt: string;
     verifier: {
         version: string;
         chainChecked: boolean;
         reproduceRun: boolean;
     };
-    caseId: string;
-    chainId: string;
     roster: {
         address: string;
         role: "vendor" | "trustee" | "customer";
@@ -728,59 +728,59 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
     } | null;
     dimensions: {
         d1: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d2: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d3: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d4: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d5: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
     };
     limits: string[];
@@ -797,25 +797,25 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
         height: number | null;
         type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
         actor: string;
-        eventHash: string;
         prevEventHash: string | null;
-        confirmedAt: string | null;
-        explorerUrl: string | null;
-        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
         contentDigest: string | null;
         depositCommitment: string | null;
+        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+        confirmedAt: string | null;
+        eventHash: string;
+        explorerUrl: string | null;
         anchorState: "PREPARED" | "SIGNED" | "BROADCAST" | "CONFIRMED" | "UNKNOWN" | "FAILED";
     }[];
     mode: "live" | "fixture";
     schema: "exeetqi.report.v1";
+    chainId: string;
+    caseId: string;
     generatedAt: string;
     verifier: {
         version: string;
         chainChecked: boolean;
         reproduceRun: boolean;
     };
-    caseId: string;
-    chainId: string;
     roster: {
         address: string;
         role: "vendor" | "trustee" | "customer";
@@ -827,59 +827,59 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
     } | null;
     dimensions: {
         d1: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d2: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d3: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d4: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d5: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
     };
     limits: string[];
@@ -896,25 +896,25 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
         height: number | null;
         type: "DEPOSIT" | "TEST" | "REQUEST" | "RELEASE" | "RECOVER";
         actor: string;
-        eventHash: string;
         prevEventHash: string | null;
-        confirmedAt: string | null;
-        explorerUrl: string | null;
-        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
         contentDigest: string | null;
         depositCommitment: string | null;
+        result: "PASS" | "FAIL" | "APPROVE" | "DECLINE" | null;
+        confirmedAt: string | null;
+        eventHash: string;
+        explorerUrl: string | null;
         anchorState: "PREPARED" | "SIGNED" | "BROADCAST" | "CONFIRMED" | "UNKNOWN" | "FAILED";
     }[];
     mode: "live" | "fixture";
     schema: "exeetqi.report.v1";
+    chainId: string;
+    caseId: string;
     generatedAt: string;
     verifier: {
         version: string;
         chainChecked: boolean;
         reproduceRun: boolean;
     };
-    caseId: string;
-    chainId: string;
     roster: {
         address: string;
         role: "vendor" | "trustee" | "customer";
@@ -926,59 +926,59 @@ export declare const ReportSchema: z.ZodEffects<z.ZodObject<{
     } | null;
     dimensions: {
         d1: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d2: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d3: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d4: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
         d5: {
-            state: string;
             checks: {
-                state: "pass" | "fail" | "skipped";
                 id: string;
                 label: string;
+                state: "pass" | "fail" | "skipped";
                 expected?: string | undefined;
                 actual?: string | undefined;
                 detail?: string | undefined;
             }[];
+            state: string;
         };
     };
     limits: string[];

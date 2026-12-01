@@ -29,7 +29,7 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-const sync = (to: Ctx, from: Ctx, caseId: string) => importFrom(caseStore(to, caseId), join(ex, caseId), roster) && from;
+const sync = async (to: Ctx, from: Ctx, caseId: string) => { await importFrom(caseStore(to, caseId), join(ex, caseId), roster, { chain }); return from; };
 
 describe("full lifecycle with real crypto on a mock ledger", () => {
   let depositProof: any, digest: string;
@@ -54,19 +54,19 @@ describe("full lifecycle with real crypto on a mock ledger", () => {
     expect(r.duplicate).toBe(true); expect(chain.broadcasts).toBe(before);
   });
   it("trustee imports, tests the exact deposit, anchors PASS", async () => {
-    sync(T, V, "meridian");
+    await sync(T, V, "meridian");
     const r = await trusteeTest(T, "meridian");
     expect(r.proof.event.result).toBe("PASS"); expect(r.proof.event.contentDigest).toBe(digest);
     expect(r.proof.event.depositCommitment).toBe(depositProof.event.depositCommitment);
     expect((await trusteeTest(T, "meridian")).duplicate).toBe(true);
   });
   it("customer: request, release, recover with the original stopped", async () => {
-    sync(C, T, "meridian");
+    await sync(C, T, "meridian");
     expect(await code(() => request(C, "meridian", "supplier gone | now"))).toBe("EXQ-500");
     const q = await request(C, "meridian", "supplier insolvent"); expect(q.proof.event.type).toBe("REQUEST");
-    sync(T, C, "meridian");
+    await sync(T, C, "meridian");
     const rel = await release(T, "meridian", "approve"); expect(rel.proof.event.result).toBe("APPROVE");
-    sync(C, T, "meridian");
+    await sync(C, T, "meridian");
     const out = join(tmp, "restored");
     const rec = await recover(C, "meridian", out, { originalUrl: "http://127.0.0.1:1" });   // nothing listening: original is stopped
     expect(rec.proof.event.result).toBe("PASS");
@@ -108,12 +108,12 @@ describe("full lifecycle with real crypto on a mock ledger", () => {
     const outsider = mk(join(tmp, "home4"), "vendor");
     const small: Roster = { parties: roster.parties.filter((p) => p.role !== "vendor").concat([{ role: "vendor", address: outsider.acct.address, fingerprint: fingerprintOf(outsider.acct.pq.publicKey) }]) };
     const fresh = new CaseStore(join(tmp, "fresh-case"));
-    expect(await code(async () => importFrom(fresh, join(ex, "meridian"), small))).toBe("EXQ-801");
+    expect(await code(async () => await importFrom(fresh, join(ex, "meridian"), small, { chain: chain }))).toBe("EXQ-801");
   });
   it("events are verified against the case chain: out-of-order import is refused", async () => {
     const fresh = new CaseStore(join(tmp, "fresh2"));
     const files = readdirSync(join(ex, "meridian")).filter((f) => f.endsWith(".exq")).sort();
-    expect(await code(async () => importFrom(fresh, join(ex, "meridian", files[1]!), roster))).toBe("EXQ-802");
+    expect(await code(async () => await importFrom(fresh, join(ex, "meridian", files[1]!), roster, { chain: chain }))).toBe("EXQ-802");
   });
 });
 
@@ -174,7 +174,7 @@ describe("journal, crash recovery and failure modes", () => {
   });
   it("tampered ciphertext in the exchange: trustee refuses (DECRYPTION_FAILED, exit 4), no event (TEST-03)", async () => {
     const s = await setup("tamper"); await dep(s);
-    importFrom(caseStore(s.t, "c1"), join(s.exd, "c1"), s.ros);
+    await importFrom(caseStore(s.t, "c1"), join(s.exd, "c1"), s.ros, { chain: s.ch });
     const ts = caseStore(s.t, "c1"); const d = ts.latest("DEPOSIT")!;
     const f = join(ts.dir, "envelopes", d.event.envelopeHash + ".qoreseal");
     const raw = readFileSync(f, "utf8").trim().replace(/^qoreseal:/, ""); const b = Buffer.from(raw, "base64url"); b[b.length - 20] = b[b.length - 20]! ^ 1;
@@ -184,22 +184,22 @@ describe("journal, crash recovery and failure modes", () => {
   });
   it("request without PASS is impossible; a second request returns the first (FR-07)", async () => {
     const s = await setup("noreq"); await dep(s);
-    importFrom(caseStore(s.c, "c1"), join(s.exd, "c1"), s.ros);
+    await importFrom(caseStore(s.c, "c1"), join(s.exd, "c1"), s.ros, { chain: s.ch });
     expect(await code(() => request(s.c, "c1", "need it"))).toBe("EXQ-501");
   });
   it("decline is terminal: no release envelope exists", async () => {
     const s = await setup("decline"); await dep(s);
-    importFrom(caseStore(s.t, "c1"), join(s.exd, "c1"), s.ros); await trusteeTest(s.t, "c1");
-    importFrom(caseStore(s.c, "c1"), join(s.exd, "c1"), s.ros); await request(s.c, "c1", "audit");
-    importFrom(caseStore(s.t, "c1"), join(s.exd, "c1"), s.ros);
+    await importFrom(caseStore(s.t, "c1"), join(s.exd, "c1"), s.ros, { chain: s.ch }); await trusteeTest(s.t, "c1");
+    await importFrom(caseStore(s.c, "c1"), join(s.exd, "c1"), s.ros, { chain: s.ch }); await request(s.c, "c1", "audit");
+    await importFrom(caseStore(s.t, "c1"), join(s.exd, "c1"), s.ros, { chain: s.ch });
     const r = await release(s.t, "c1", "decline"); expect(r.proof.event.result).toBe("DECLINE"); expect(r.proof.event.envelopeHash).toBeNull();
     expect(caseStatus(s.t, "c1").packageState).toBe("DECLINED");
-    importFrom(caseStore(s.c, "c1"), join(s.exd, "c1"), s.ros);
+    await importFrom(caseStore(s.c, "c1"), join(s.exd, "c1"), s.ros, { chain: s.ch });
     expect(await code(() => recover(s.c, "c1", join(tmp, "nope")))).toBe("EXQ-700");
   });
   it("freshness: FRESH under N days, STALE after (FR-13)", async () => {
     const s = await setup("fresh"); await dep(s);
-    importFrom(caseStore(s.t, "c1"), join(s.exd, "c1"), s.ros); await trusteeTest(s.t, "c1");
+    await importFrom(caseStore(s.t, "c1"), join(s.exd, "c1"), s.ros, { chain: s.ch }); await trusteeTest(s.t, "c1");
     const at = Date.parse(caseStore(s.t, "c1").latest("TEST")!.anchor!.confirmedAt);
     expect(caseStatus(s.t, "c1", 30, new Date(at + 29 * 86400000)).freshness).toBe("FRESH");
     expect(caseStatus(s.t, "c1", 30, new Date(at + 31 * 86400000)).freshness).toBe("STALE");
@@ -220,21 +220,23 @@ describe("negative security tests (PDF TEST-06/07/08)", () => {
     for (const f of files.slice(2)) rmSync(join(dir, f));
     writeFileSync(join(dir, files[1]!), proofBytes(forged));
     const { report } = await verifyDir({ dir, roster });
-    expect(report.dimensions.d4.state).toBe("FAIL");
-    expect(report.dimensions.d4.checks.find((c) => c.id === "test-digest")!.state).toBe("fail");
+    // The forged TEST is caught twice: lifecycle consistency (D1) and, because D1 failed, the attestation is not evaluated.
+    expect(report.dimensions.d1.state).toBe("FAIL");
+    expect(report.dimensions.d1.checks.some((c) => c.state === "fail" && /different content digest/.test(c.label))).toBe(true);
+    expect(report.dimensions.d4.state).not.toBe("ATTESTED");
   });
   it("altered request text: release refused, no release event (TEST-07)", async () => {
     const s = await (async () => {
       const home = join(tmp, "req7"); const v = mk(home, "vendor"), t = mk(home, "trustee"), c = mk(home, "customer"); const ch = new MockChain();
       const exd = join(tmp, "req7-ex"); const ros: Roster = { parties: [v, t, c].map((x, i) => ({ role: (["vendor", "trustee", "customer"] as const)[i]!, address: x.acct.address, fingerprint: fingerprintOf(x.acct.pq.publicKey) })) };
       for (const x of [v, t, c]) { ch.register(x.acct); x.chain = ch; x.exchange = exd; x.roster = ros; publishCard(x, signRecipientCard({ chainId: ch.chainId, address: x.acct.address, keys: x.acct.sealKeys(), classicalKey: x.acct.classical, pqKey: x.acct.pq })); }
-      return { v, t, c, exd, ros, p: await prepare(v, FIXTURE) };
+      return { v, t, c, exd, ros, ch, p: await prepare(v, FIXTURE) };
     })();
     await deposit(s.v, { bundlePath: s.p.bundlePath, caseId: "c7", trustee: s.t.acct.address, confirmed: true });
-    importFrom(caseStore(s.t, "c7"), join(s.exd, "c7"), s.ros); await trusteeTest(s.t, "c7");
-    importFrom(caseStore(s.c, "c7"), join(s.exd, "c7"), s.ros); await request(s.c, "c7", "audit");
+    await importFrom(caseStore(s.t, "c7"), join(s.exd, "c7"), s.ros, { chain: s.ch }); await trusteeTest(s.t, "c7");
+    await importFrom(caseStore(s.c, "c7"), join(s.exd, "c7"), s.ros, { chain: s.ch }); await request(s.c, "c7", "audit");
     // Tamper with the request text inside the customer's stored proof, then let the trustee see it.
-    const ts = caseStore(s.t, "c7"); importFrom(ts, join(s.exd, "c7"), s.ros);
+    const ts = caseStore(s.t, "c7"); await importFrom(ts, join(s.exd, "c7"), s.ros, { chain: s.ch });
     const f = readdirSync(join(ts.dir, "events")).sort().at(-1)!; const pth = join(ts.dir, "events", f);
     const p = JSON.parse(readFileSync(pth, "utf8")); p.request.text = p.request.text.replace("audit", "steal"); writeFileSync(pth, JSON.stringify(p));
     expect(await code(() => release(s.t, "c7", "approve"))).toBe("EXQ-601");

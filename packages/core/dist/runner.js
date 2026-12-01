@@ -21,6 +21,8 @@ export const TEST_SPEC = {
         { id: "unknown-invoice-404", request: "GET /invoices/INV-404", expect: { status: 404 } },
     ],
 };
+/** The complete check vector a trustee TEST event must carry. A PASS must contain every id with passed=true. */
+export const REQUIRED_TEST_CHECKS = ["envelope-hash", "decrypt", "bundle-valid", "content-digest", "deposit-commitment", "pinned-fixture", "health", "invoice-INV-001", "unknown-invoice-404"];
 export const testSpecDigest = () => sha256Hex(jcs(TEST_SPEC));
 /** Is this exact file set the pinned fixture? */
 export function isPinnedFileSet(files) {

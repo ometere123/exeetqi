@@ -47,6 +47,8 @@ export declare const TEST_SPEC: {
         };
     }];
 };
+/** The complete check vector a trustee TEST event must carry. A PASS must contain every id with passed=true. */
+export declare const REQUIRED_TEST_CHECKS: readonly ["envelope-hash", "decrypt", "bundle-valid", "content-digest", "deposit-commitment", "pinned-fixture", "health", "invoice-INV-001", "unknown-invoice-404"];
 export declare const testSpecDigest: () => string;
 /** Is this exact file set the pinned fixture? */
 export declare function isPinnedFileSet(files: {

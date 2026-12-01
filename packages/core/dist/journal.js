@@ -1,8 +1,42 @@
 // Persistent operation journal. Written BEFORE broadcast; atomic renames; never lets a second signature happen while one is unresolved.
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import { atomicWrite } from "./util.js";
 export const UNRESOLVED = ["PREPARED", "SIGNED", "BROADCAST", "UNKNOWN"];
+/** Cross-process mutex around "check unresolved, then record PREPARED" so two commands cannot both pass the check. */
+export function withLock(dir, fn) {
+    const lock = join(dir, ".lock");
+    for (let i = 0; i < 100; i++) {
+        try {
+            const fd = openSync(lock, "wx", 0o600);
+            writeSync(fd, String(process.pid));
+            closeSync(fd);
+            break;
+        }
+        catch (e) {
+            if (e.code !== "EEXIST")
+                throw e;
+            try {
+                if (Date.now() - statSync(lock).mtimeMs > 30_000)
+                    unlinkSync(lock);
+            }
+            catch { /* raced */ }
+            const t = Date.now();
+            while (Date.now() - t < 50) { /* brief spin */ }
+            if (i === 99)
+                throw new Error("journal is locked by another running command");
+        }
+    }
+    try {
+        return fn();
+    }
+    finally {
+        try {
+            unlinkSync(lock);
+        }
+        catch { /* ignore */ }
+    }
+}
 export class Journal {
     dir;
     constructor(dir) {

@@ -119,11 +119,13 @@ program.command("export").description("copy a case's confirmed events and envelo
     const w = exportCase(caseStore(c, o.case), o.case, d);
     out(`exported ${w.length} files to ${join(d, o.case)}`, { files: w });
 });
-program.command("import").description("validate (schema, hashes, chain linkage, roster, signature) then import events/envelopes").argument("<path>").requiredOption("--case <id>").action(async (p, o) => {
+program.command("import").description("validate (schema, hashes, chain linkage, roster, signature) and check every anchor on chain, then import events/envelopes").argument("<path>").requiredOption("--case <id>").option("--no-chain-check", "import WITHOUT checking anchors on chain; such events cannot authorize test/request/release/recover").action(async (p, o) => {
     const c = await ctx();
     if (!c.roster)
         throw new ExqError("EXQ-806", `a pinned roster is required (--roster / EXQ_ROSTER / config/demo-roster.json)`, EXIT.VALIDATION);
-    const added = importFrom(caseStore(c, o.case), resolve(p), c.roster);
+    if (o.chainCheck === false)
+        err("warning: anchors are NOT being checked on chain; imported events cannot authorize any operation.");
+    const added = await importFrom(caseStore(c, o.case), resolve(p), c.roster, o.chainCheck === false ? { allowUnverified: true } : { chain: c.chain });
     out(`imported ${added.length} event(s)`, { imported: added });
 });
 program.command("status").description("FRESH / STALE / PENDING for a case; lists unresolved operations").requiredOption("--case <id>").option("--days <n>", "freshness window", "30").action(async (o) => {

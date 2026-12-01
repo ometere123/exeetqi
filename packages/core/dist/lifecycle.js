@@ -10,7 +10,7 @@ import { Journal } from "./journal.js";
 import { kemFingerprint } from "./register.js";
 import { isPinnedFileSet, runPinnedFixture, testSpecDigest } from "./runner.js";
 import { CaseStore, exportCase, loadRoster } from "./store.js";
-import { PINNED_FIXTURE_ID } from "./pinned.js";
+import { PINNED_FIXTURE_FILES, PINNED_FIXTURE_ID } from "./pinned.js";
 import { atomicWrite, b64, jcs, randomHex, sha256Hex, unb64, utf8 } from "./util.js";
 const journalOf = (c) => new Journal(c.profile.journalDir);
 export const caseStore = (c, caseId) => {
@@ -38,6 +38,7 @@ export async function finishOp(c, store, opId) {
     const anchored = { ...proof, anchor: { txHash: op.txHash, height: op.height, confirmedAt: op.confirmedAt } };
     if (!store.has(hash(anchored))) {
         store.add(anchored);
+        store.markVerified(hash(anchored), { height: op.height, at: new Date().toISOString() });
         if (c.exchange)
             exportCase(store, anchored.event.caseId, c.exchange);
     }
@@ -67,8 +68,10 @@ export async function prepare(c, fixtureDir, o = {}) {
     const { bytes, contentDigest } = bundleFromDir(fixtureDir, o.baseline ? "meridian-billing-baseline" : PINNED_FIXTURE_ID);
     const { files } = parseBundle(bytes);
     if (o.baseline) {
-        if (isPinnedFileSet(files))
-            fail("EXQ-207", "a baseline must differ from the pinned fixture", EXIT.VALIDATION);
+        const pinned = new Map(PINNED_FIXTURE_FILES.map((f) => [f.path, f.sha256]));
+        const subset = files.length > 0 && files.every((f) => pinned.get(f.path) === sha256Hex(f.data));
+        if (!subset || files.length >= PINNED_FIXTURE_FILES.length)
+            fail("EXQ-207", "a baseline must be the pinned fixture with at least one file removed and every remaining file byte-identical; arbitrary content is refused", EXIT.VALIDATION);
         const dir = c.profile.preparedDir;
         mkdirSync(dir, { recursive: true, mode: 0o700 });
         const bundlePath = join(dir, `${contentDigest}.bundle.json`), smokePath = join(dir, `${contentDigest}.smoke.json`);
@@ -182,6 +185,7 @@ export async function trusteeTest(c, caseId, depositRef) {
     if (!dep || dep.event.type !== "DEPOSIT")
         fail("EXQ-300", "no such deposit in this case (import it first)", EXIT.VALIDATION);
     const d = dep.event;
+    store.requireVerified(dep);
     if (d.recipientAddress !== c.acct.address)
         fail("EXQ-300", "this deposit is not addressed to your profile", EXIT.AUTH);
     const head = store.head();
@@ -245,12 +249,14 @@ export async function request(c, caseId, reason, depositRef) {
     if (!dep)
         fail("EXQ-500", "no such deposit (import first)", EXIT.VALIDATION);
     const depositId = dep.event.depositId;
+    store.requireVerified(dep);
     const already = store.latest("REQUEST", (p) => p.event.depositId === depositId);
     if (already)
         return { proof: already, duplicate: true };
     const pass = store.latest("TEST", (p) => p.event.depositId === depositId && p.event.result === "PASS");
     if (!pass)
         fail("EXQ-501", "no PASS test for this deposit; no PASS means no request", EXIT.AUTH);
+    store.requireVerified(pass);
     const head = store.head();
     if (eventHash(head.event) !== eventHash(pass.event))
         fail("EXQ-501", "latest event is not the PASS test", EXIT.AUTH);
@@ -272,6 +278,7 @@ export async function release(c, caseId, decision, requestRef) {
     if (!req || req.event.type !== "REQUEST")
         fail("EXQ-600", "no such request (import it first)", EXIT.VALIDATION);
     const r = req.event;
+    store.requireVerified(req);
     const existing = store.latest("RELEASE", (p) => p.event.relatedEventHash === eventHash(r));
     if (existing)
         return { proof: existing, duplicate: true };
@@ -288,6 +295,7 @@ export async function release(c, caseId, decision, requestRef) {
     if (eventHash(head.event) !== eventHash(r))
         fail("EXQ-600", "case head is past this request", EXIT.VALIDATION);
     const dep = store.latest("DEPOSIT", (p) => p.event.depositId === r.depositId);
+    store.requireVerified(dep);
     const base = { chainId: c.chain.chainId, caseId, depositId: r.depositId, type: "RELEASE", actor: c.acct.address, prevEventHash: eventHash(head.event), contentDigest: dep.event.contentDigest, depositCommitment: dep.event.depositCommitment, relatedEventHash: eventHash(r), testSpecDigest: null };
     if (decision === "decline") {
         const body = newEvent({ ...base, envelopeHash: null, result: "DECLINE", checks: [], recipientAddress: null, keyFingerprint: null });
@@ -315,6 +323,7 @@ export async function recover(c, caseId, outDir, o = {}) {
     if (!rel || rel.event.type !== "RELEASE" || rel.event.result !== "APPROVE")
         fail("EXQ-700", "no approved RELEASE in this case (import it first)", EXIT.VALIDATION);
     const re = rel.event;
+    store.requireVerified(rel);
     if (re.recipientAddress !== c.acct.address)
         fail("EXQ-701", "NOT_A_RECIPIENT: this release is not addressed to your profile", EXIT.CRYPTO);
     const head = store.head();
@@ -327,6 +336,7 @@ export async function recover(c, caseId, outDir, o = {}) {
     if (!env || sha256Hex(env) !== re.envelopeHash)
         fail("EXQ-401", "release envelope missing or its hash differs from the RELEASE event", EXIT.CRYPTO);
     const dep = store.latest("DEPOSIT", (p) => p.event.depositId === re.depositId);
+    store.requireVerified(dep);
     const ctx = releaseContextOf(dep.event.depositCommitment, re.relatedEventHash, c.acct.address, caseId);
     const { bundleBytes, salt } = openPayload(c, env, PURPOSE_RELEASE, ctx);
     const checks = [{ id: "decrypt", passed: true }];
