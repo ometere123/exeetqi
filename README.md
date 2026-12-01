@@ -113,7 +113,7 @@ node packages/cli/dist/main.js report evidence/meridian-demo --chain --reproduce
 npm run build:site
 ```
 
-`--chain` needs network access to `https://api-testnet.qore.host`. Behind an HTTP proxy that Node's built-in `fetch` ignores, prefix commands with `NODE_USE_ENV_PROXY=1`. Exit codes: `0` ok, `2` validation, `3` authorization or policy, `4` cryptographic or integrity failure, `5` chain unavailable or pending, `6` restoration failure.
+`--chain` needs network access to `https://api-testnet.qore.host`. Behind an HTTP proxy that Node's built-in `fetch` ignores, prefix commands with `NODE_USE_ENV_PROXY=1`. Note on hosting: Netlify appends one small script tag to every HTML file it serves, so the hosted `proof.html` differs from the repository copy by those bytes (the page's content-security policy blocks that script); verify HTML hashes against the repository files, and everything else (JSON, receipts, ciphertext) is served byte-for-byte. Exit codes: `0` ok, `2` validation, `3` authorization or policy, `4` cryptographic or integrity failure, `5` chain unavailable or pending, `6` restoration failure.
 
 **Clean-room result.** The steps above were run from a fresh `git clone` of this repository, with no wallets, no keystore and an empty home directory: `npm ci`, build, 90 tests, three type-checks, offline verify, live verify with reproduction, the baseline verify, report generation and the static site build all passed. Details: [FINAL-RELEASE-REPORT.md](FINAL-RELEASE-REPORT.md).
 

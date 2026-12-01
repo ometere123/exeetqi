@@ -65,15 +65,19 @@ Further defects found while doing this work (all fixed):
 - `demo.sh` failed on a fresh exchange folder (cards publish at `register`).
 
 ## 5. Fresh-clone reproduction (judge simulation)
-Fresh `git clone https://github.com/ometere123/exeetqi.git` in an empty directory, empty HOME, no `EXQ_*` variables, no wallets:
-`npm ci` ok · `npm run build` ok · `npx vitest run` 3 files, 88 tests passed (the suite had 88 at that commit) · `tsc` core/report/cli ok · `verify evidence/meridian-demo` D1 VALID, D2/D3 UNVERIFIED, D4 ATTESTED, D5 NOT RUN, exit 0 · `verify ... --chain --reproduce` all five dimensions, exit 0 · `verify evidence/baseline-demo --chain` D4 FAIL, exit 4 · `report ... --html` and `--out report.json` ok · `npm run build:site` 8 pages ok. No undocumented dependency, missing file or wrong command was found; the only README problem was a placeholder repository URL, now fixed. The verification workflow never needs the participants' wallets.
-(The clean-room run was repeated conceptually by the CI job on every push, which also installs from the lockfile.)
+Run twice from a fresh `git clone https://github.com/ometere123/exeetqi.git` in an empty directory, with an empty HOME, no `EXQ_*` variables and no wallets: first at commit `09cdd19`, then again at the final commit `29b1899`.
+Final run (`29b1899`): `npm ci` ok · `npm run build` ok · `npx vitest run` **3 files, 90 tests passed** · `tsc` core/report/cli ok · `verify evidence/meridian-demo` D1 VALID, D2 UNVERIFIED, D3 UNVERIFIED, D4 ATTESTED, D5 NOT RUN, exit 0 · `verify ... --chain --reproduce` D1 VALID, D2 VERIFIED, D3 VERIFIED, D4 ATTESTED, D5 REPRODUCED, exit 0 · `verify evidence/baseline-demo --chain` D4 FAIL, exit 4 · `report ... --html` ok (140,909 bytes, identical in size to the committed page) · `npm run build:site` 9 static pages ok.
+No undocumented dependency, missing file or wrong command was found; the one README problem found earlier (a placeholder repository URL) is fixed. The verification workflow never needs the participants' wallets or funds.
 
 ## 6. Final UI and accessibility checks
 Identity: **Custody Tag** (industrial-Swiss, concrete/ink/kraft, success is ink, red only for FAIL). Research record, style contract and layout spec: `docs/web`. proof.html shares the same tokens. Screenshots: `docs/ui/screenshots` (proof.html and `site/`), critique before/after in `docs/ui/screenshots/critique`. The judge path is on the home page (evidence, verify, downloads, limits, source) and the header always carries "Verify it" and "Source".
 
 ## 7. Deployment verification
-(Filled in after the final deploy; see the bottom of this file.)
+Existing Netlify project `exeetqi`, deployed from the repository with `netlify.toml` (build runs in Netlify). After the final deploy:
+- 14 URLs return 200: `/`, `/lifecycle/`, `/evidence/`, `/reproduce/`, `/downloads/`, `/limits/`, `/proof.html`, `/evidence/proof.html`, `/evidence/baseline-proof.html`, `/evidence/report.json`, `/evidence/baseline-report.json`, `/evidence/MANIFEST.json`, `/featured.png`, `/icon.svg`.
+- Published evidence compared file by file with the repository by SHA-256: every JSON, Markdown, ciphertext, event and card file is **identical**. The two HTML proof files differ from the repository copies by exactly one appended 209-byte script tag that Netlify injects into every HTML response (`/.netlify/scripts/hud`); the standalone page's content-security policy blocks it. This is disclosed on the Downloads page and in the README; the repository copies match the manifest hashes.
+- The Evidence page on the live site carries the corrected testnet explorer links.
+- GitHub Actions: the latest runs on `main` (`29b1899` and earlier) all concluded `success`.
 
 ## 8. Published evidence
 `evidence/` (case folders, envelopes, cards, reports, RECEIPTS.md), mirrored under https://exeetqi.netlify.app/evidence/. Verifier version in the published reports: exeetqi-verifier/0.2.0. The signed events themselves are unchanged from the original run.

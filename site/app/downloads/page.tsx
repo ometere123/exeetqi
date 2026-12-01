@@ -16,6 +16,7 @@ export default function Downloads() {
   return (
     <>
       <PageTitle folio="05 / 06" lede="Public synthetic material only: ciphertext envelopes, signed events, recipient cards and the reports. No archives, no keys, no plaintext. The SHA-256 of each file is listed so you can check what you downloaded.">The proof bundle.</PageTitle>
+      <p className="max-w-3xl pt-6 text-[15px] text-ink-2">Note: the host appends one small script tag to every HTML file it serves, so the hosted <code>proof.html</code> files differ from the repository copies by those bytes (the standalone page&rsquo;s content-security policy blocks that script). The JSON, receipts and ciphertext below are served byte-for-byte, and the repository copies of the HTML files match the hashes listed here.</p>
       <p className="py-6 text-[15px]"><a href="/evidence/MANIFEST.json" className="label inline-flex min-h-11 min-w-11 items-center text-[11px]">MANIFEST.json</a></p>
       {GROUPS.map(([title, test]) => { const fs = files.filter((f) => test(f.path) && !seen.has(f.path)); fs.forEach((f) => seen.add(f.path)); if (!fs.length) return null; return (
         <section key={title} className="mb-12" aria-label={title}><h2 className="display mb-3 text-[32px]">{title}</h2>
