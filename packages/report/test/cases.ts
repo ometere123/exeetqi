@@ -31,7 +31,7 @@ out["all-pass"] = { ...base, fixtureLabel: "all-pass", ...chain(full), dimension
   d3: { state: "VERIFIED", checks: [ck("tx-exists", "Transaction exists, code 0"), ck("memo", "Memo equals exq1:<eventHash>"), ck("sender", "Sender equals actor")] },
   d4: { state: "ATTESTED", checks: [ck("trustee-pass", "Rostered trustee signed PASS for the exact digest, commitment and test spec")] },
   d5: { state: "REPRODUCED", checks: [ck("fixture-digest", "Public fixture restored; digest equals anchored digest")] } }, limits: lim,
-  baseline: { label: "Plain encrypted archive missing its config file", integrity: "PASS", restore: "FAIL", detail: "Integrity passes; the service cannot run. Exeetqi marks this FAIL at the trustee test." } };
+  baseline: { label: "Pinned fixture with a required file removed", integrity: "PASS", restore: "FAIL", detail: "Integrity passes; the trustee rejects the package at validation, before execution." } };
 out["chain-unreachable"] = { ...base, fixtureLabel: "chain-unreachable", verifier: { version: "0.0.0-fixture", chainChecked: false, reproduceRun: false }, ...chain(full), dimensions: { d1: d1ok,
   d2: { state: "UNVERIFIED", checks: [ck("roster-key", "Each signer's key equals the on-chain key", "skipped", { detail: "Chain not queried (offline). Not a failure." })] },
   d3: { state: "UNVERIFIED", checks: [ck("tx-exists", "Transaction exists, code 0, exact memo, sender", "skipped", { detail: "Chain not queried (offline). Not a failure." })] },

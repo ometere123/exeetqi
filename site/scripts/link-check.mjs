@@ -20,6 +20,7 @@ for (const r of routes) {
 }
 const bad = [];
 for (const [href, from] of internal) {
+  if (/\.download$/.test(new URL(href).pathname)) { const r = await ctx.request.get(href); if (!r.ok()) bad.push(`${from} -> ${href}: HTTP ${r.status()}`); continue; }
   const p = await ctx.newPage(); const resp = await p.goto(href, { waitUntil: "load" }).catch(() => null); await p.waitForTimeout(400);
   const u = new URL(href);
   if (!resp || resp.status() >= 400) bad.push(`${from} -> ${u.pathname}${u.hash}: HTTP ${resp?.status()}`);
