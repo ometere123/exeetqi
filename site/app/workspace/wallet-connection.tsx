@@ -3,13 +3,13 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChainStatus } from "./chain-status";
-import { WalletCheck, postWalletCheck, type NativeProvider } from "./wallet-check";
+import { WalletSignIn, postWalletCheck, type NativeProvider } from "./wallet-check";
 
 const CHAIN_ID = "qorechain-diana";
 
 type Connection =
   | { status: "idle" | "connecting"; notice: string }
-  | { status: "connected"; address: string; hybridSigning: boolean; wallet: NativeProvider };
+  | { status: "connected"; address: string; wallet: NativeProvider };
 
 function provider() {
   return (window as Window & { qorex?: { native?: NativeProvider } }).qorex?.native;
@@ -61,7 +61,6 @@ export function WalletConnection() {
           status: "connected",
           address: bech32Address,
           wallet,
-          hybridSigning: typeof wallet.signArbitrary === "function",
         });
       }
     } catch (error) {
@@ -84,28 +83,21 @@ export function WalletConnection() {
 
   return (
     <div className="min-w-0 self-start space-y-5 border-2 border-ink p-5 sm:p-8">
-      <h2 className="display text-3xl">Wallet access</h2>
-      <div aria-live="polite">
-        {connection.status === "connected" ? (
-          <dl className="space-y-3">
-            <div>
-              <dt className="label">Native address</dt>
-              <dd className="break-all font-mono text-sm">{connection.address}</dd>
-            </div>
-            <div>
-              <dt className="label">Hybrid message signing</dt>
-              <dd>{connection.hybridSigning ? "Supported by this wallet" : "Requires a QoreX update"}</dd>
-            </div>
-          </dl>
-        ) : (
-          connection.notice && <p>{connection.notice}</p>
-        )}
-      </div>
-      {connection.status === "connected" && (
+      {connection.status === "connected" ? (
         <Fragment key={connection.address}>
-          <ChainStatus address={connection.address} />
-          <WalletCheck wallet={connection.wallet} address={connection.address} />
+          <WalletSignIn wallet={connection.wallet} address={connection.address} />
+          <details className="space-y-3 border-t border-line pt-4">
+            <summary>Connected wallet details</summary>
+            <p className="break-all font-mono text-sm">{connection.address}</p>
+            <ChainStatus address={connection.address} />
+          </details>
         </Fragment>
+      ) : (
+        <>
+          <h2 className="display text-3xl">Connect QoreX</h2>
+          <p>Use your Diana wallet to access your protection agreements.</p>
+          <p aria-live="polite">{connection.notice}</p>
+        </>
       )}
       {connection.status === "idle" ? (
         <Button variant="solid" onClick={connect}>Connect QoreX</Button>
