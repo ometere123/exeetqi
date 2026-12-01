@@ -1,9 +1,9 @@
 {
   "schema": "exeetqi.report.v1",
-  "generatedAt": "2026-12-01T16:27:28.172Z",
+  "generatedAt": "2026-12-01T17:50:08.235Z",
   "mode": "live",
   "verifier": {
-    "version": "exeetqi-verifier/0.1.0",
+    "version": "exeetqi-verifier/0.2.0",
     "chainChecked": true,
     "reproduceRun": true
   },
@@ -41,7 +41,7 @@
         },
         {
           "id": "event-0-link",
-          "label": "Event 0: previous hash and transition are legal",
+          "label": "Event 0: previous hash, deposit identity, digest, commitment, signer role and transition are consistent",
           "state": "pass"
         },
         {
@@ -51,7 +51,7 @@
         },
         {
           "id": "event-1-link",
-          "label": "Event 1: previous hash and transition are legal",
+          "label": "Event 1: previous hash, deposit identity, digest, commitment, signer role and transition are consistent",
           "state": "pass"
         },
         {
@@ -61,7 +61,7 @@
         },
         {
           "id": "event-2-link",
-          "label": "Event 2: previous hash and transition are legal",
+          "label": "Event 2: previous hash, deposit identity, digest, commitment, signer role and transition are consistent",
           "state": "pass"
         },
         {
@@ -71,7 +71,7 @@
         },
         {
           "id": "event-3-link",
-          "label": "Event 3: previous hash and transition are legal",
+          "label": "Event 3: previous hash, deposit identity, digest, commitment, signer role and transition are consistent",
           "state": "pass"
         },
         {
@@ -81,7 +81,17 @@
         },
         {
           "id": "event-4-link",
-          "label": "Event 4: previous hash and transition are legal",
+          "label": "Event 4: previous hash, deposit identity, digest, commitment, signer role and transition are consistent",
+          "state": "pass"
+        },
+        {
+          "id": "event-0-ciphertext",
+          "label": "Event 0 (DEPOSIT): supplied ciphertext hashes to the anchored envelope hash",
+          "state": "pass"
+        },
+        {
+          "id": "event-3-ciphertext",
+          "label": "Event 3 (RELEASE): supplied ciphertext hashes to the anchored envelope hash",
           "state": "pass"
         }
       ]
@@ -90,33 +100,43 @@
       "state": "VERIFIED",
       "checks": [
         {
-          "id": "roster-ltensg",
-          "label": "vendor qor1wqgqeq…: signing key matches the pinned fingerprint",
+          "id": "event-0-roster",
+          "label": "Event 0 (DEPOSIT): vendor qor1wqgqeq…, signing key matches the pinned fingerprint",
           "state": "pass"
         },
         {
-          "id": "roster-phdlya",
-          "label": "trustee qor1qys4hl…: signing key matches the pinned fingerprint",
+          "id": "event-1-roster",
+          "label": "Event 1 (TEST): trustee qor1qys4hl…, signing key matches the pinned fingerprint",
           "state": "pass"
         },
         {
-          "id": "roster-lmfye0",
-          "label": "customer qor156u3at…: signing key matches the pinned fingerprint",
+          "id": "event-2-roster",
+          "label": "Event 2 (REQUEST): customer qor156u3at…, signing key matches the pinned fingerprint",
+          "state": "pass"
+        },
+        {
+          "id": "event-3-roster",
+          "label": "Event 3 (RELEASE): trustee qor1qys4hl…, signing key matches the pinned fingerprint",
+          "state": "pass"
+        },
+        {
+          "id": "event-4-roster",
+          "label": "Event 4 (RECOVER): customer qor156u3at…, signing key matches the pinned fingerprint",
           "state": "pass"
         },
         {
           "id": "chain-key-ltensg",
-          "label": "vendor: signing key equals the key registered on chain",
+          "label": "vendor: signing key equals the key registered on chain now",
           "state": "pass"
         },
         {
           "id": "chain-key-phdlya",
-          "label": "trustee: signing key equals the key registered on chain",
+          "label": "trustee: signing key equals the key registered on chain now",
           "state": "pass"
         },
         {
           "id": "chain-key-lmfye0",
-          "label": "customer: signing key equals the key registered on chain",
+          "label": "customer: signing key equals the key registered on chain now",
           "state": "pass"
         }
       ]
@@ -157,6 +177,11 @@
         {
           "id": "test-result",
           "label": "Trustee's TEST result is PASS",
+          "state": "pass"
+        },
+        {
+          "id": "check-vector",
+          "label": "TEST carries the complete required check vector",
           "state": "pass"
         },
         {
@@ -280,6 +305,7 @@
     }
   ],
   "limits": [
+    "Identity (D2) compares each signing key with the key registered on chain NOW; it does not prove which key was registered when the event was signed.",
     "The roster file was supplied by the person running this verification; its pinning is outside this report."
   ]
 }
