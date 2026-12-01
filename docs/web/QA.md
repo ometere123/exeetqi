@@ -28,5 +28,5 @@ A second pass found no further material defects at the inspected widths.
 New: `docs/web/{RESEARCH,style,LAYOUT,QA}.md`, `site/lib/site.ts`, `site/lib/format.ts`, components `site-header`, `site-footer`, `case-tag`, `chain-strip`, `case-tabs`, `event-index`, `page-title`, `reveal`.
 Rewritten: `site/app/{layout,page,globals.css}`, all five route pages, `components/{ui/button,stamp,hash-value,checks,dimension-ledger}`, `scripts/prebuild.mjs` (fonts), `scripts/browser-check.mjs` (menu/tab tests, scroll-through).
 Removed: `shell.tsx`, `nav.tsx`, `chain-spine.tsx`. Evidence, data flow and build refusal are unchanged.
-## Not yet restyled
-`proof.html` (the standalone report) still uses the earlier Register identity; restyling it to Custody Tag is the next step.
+## proof.html
+Restyled to the same Custody Tag tokens (Archivo + Martian Mono subsets embedded, concrete/ink/kraft palette, red hatch only for FAIL). Re-rendered from the committed `report.json` files, so the published data is unchanged. Real-output checks on 7 states x 5 widths: 0 external requests, 0 axe violations, 0 overflow, 0 small targets. Two defects found and fixed in the process: fail-check text contrast on the tinted FAIL row, and a 38 px skip link.
