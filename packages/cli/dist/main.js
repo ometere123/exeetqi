@@ -74,12 +74,12 @@ program.command("register").description("register ML-DSA-87 then ML-KEM-1024 key
     if (!reg.pqRegistered || !reg.kemRegistered)
         throw new ExqError("EXQ-102", "registration did not complete", EXIT.CHAIN);
 });
-program.command("prepare").description("build the canonical bundle from the pinned fixture and run the local smoke test").requiredOption("--fixture <dir>").option("--baseline", "comparison case: an intact bundle that cannot run").action(async (o) => {
+program.command("prepare").description("build the canonical bundle from the pinned fixture and run the local smoke test").requiredOption("--fixture <dir>").option("--baseline", "comparison case: the pinned fixture with a required file removed (the trustee rejects it before execution)").action(async (o) => {
     const c = await ctx("vendor");
     const r = await prepare(c, resolve(o.fixture), { baseline: !!o.baseline });
-    out(`bundle ${r.bytes} bytes\ncontentDigest ${r.contentDigest}\n${r.smoke.passed ? `smoke test passed in ${r.smoke.ms} ms` : "BASELINE: intact bundle, cannot run (no smoke test possible)"}\nbundle: ${r.bundlePath}`, r);
+    out(`bundle ${r.bytes} bytes\ncontentDigest ${r.contentDigest}\n${r.smoke.passed ? `smoke test passed in ${r.smoke.ms} ms` : "BASELINE: the pinned fixture with a required file removed (no smoke test possible)"}\nbundle: ${r.bundlePath}`, r);
 });
-program.command("deposit").description("seal to the registered trustee and anchor a DEPOSIT event").requiredOption("--bundle <file>").requiredOption("--case <id>").requiredOption("--trustee <addr>").option("--baseline", "deposit a baseline bundle (the trustee test must FAIL it)").action(async (o) => {
+program.command("deposit").description("seal to the registered trustee and anchor a DEPOSIT event").requiredOption("--bundle <file>").requiredOption("--case <id>").requiredOption("--trustee <addr>").option("--baseline", "deposit a baseline bundle (the trustee validation must reject it)").action(async (o) => {
     const c = await ctx("vendor");
     const r = await deposit(c, { bundlePath: resolve(o.bundle), caseId: o.case, trustee: o.trustee, confirmed: g().yes === true, baseline: !!o.baseline, confirm: async (i) => {
             err(`trustee ${i.address}\n  ML-KEM-1024 key fingerprint ${i.kemFingerprint}\n  ML-DSA-87 key fingerprint  ${i.pqFingerprint}`);
@@ -106,9 +106,9 @@ program.command("release").description("trustee: approve or decline a request").
     const r = await release(c, o.case, o.decision, o.request);
     out(`${r.duplicate ? "existing receipt: " : ""}${proofLine(r.proof)}`, { duplicate: r.duplicate, event: r.proof.event, anchor: r.proof.anchor });
 });
-program.command("recover").description("customer: open the released envelope, restore, run the pinned checks, anchor RECOVER").requiredOption("--case <id>").requiredOption("--out <dir>").option("--release <id>").option("--original-url <url>", "base URL of the original service; it must be stopped").action(async (o) => {
+program.command("recover").description("customer: open the released envelope, restore, run the pinned checks, anchor RECOVER").requiredOption("--case <id>").requiredOption("--out <dir>").option("--release <id>").option("--original-url <url>", "base URL of the original service; it must be stopped (required)").option("--no-original-check", "skip the original-service check; the RECOVER event then does NOT claim the original was stopped").action(async (o) => {
     const c = await ctx("customer");
-    const r = await recover(c, o.case, resolve(o.out), { releaseRef: o.release, originalUrl: o.originalUrl });
+    const r = await recover(c, o.case, resolve(o.out), { releaseRef: o.release, originalUrl: o.originalUrl, skipOriginalCheck: o.originalCheck === false });
     out(`${proofLine(r.proof)}\nrestored to ${resolve(o.out)}`, { event: r.proof.event, anchor: r.proof.anchor });
 });
 program.command("export").description("copy a case's confirmed events and envelopes to the exchange folder").requiredOption("--case <id>").action(async (o) => {

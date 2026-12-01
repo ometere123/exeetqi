@@ -7,20 +7,26 @@ Exeetqi lets an independent trustee *run* a vendor's encrypted recovery package,
 
 QoreChain Developer Fest · category **Encrypted Apps** · testnet `qorechain-diana` · Apache-2.0
 
-![Two real case files: one archive intact but unable to run, one restored with the supplier stopped](docs/img/case-files.png)
+![Two real case files: one archive intact but incomplete and rejected by the trustee before execution, one restored by the customer with the original service stopped](docs/img/case-files.png)
 
-Both cases above are **real, on-chain, and published**. They share a chain, a verifier and a vendor. The only difference: Case 01's bundle is missing its configuration file. Every hash, signature and anchor in Case 01 is valid, so a plain "is the encrypted archive intact?" check passes it. Only an independent party that actually *runs* the package notices. That gap, and the recorded restoration that closes it in Case 02, is the product.
+Both cases above are **real, on-chain, and published**. They share a chain, a verifier and a vendor. The only difference: Case 01's bundle is missing a required configuration file (`data.json`). Every hash, signature and anchor in Case 01 is valid, so a plain "is the encrypted archive intact?" check passes it. The trustee independently opened and validated the package against the pinned fixture manifest, found the required file missing and **rejected it before execution**: the application was never launched, and the signed record shows a failed `pinned-fixture` check and none of the runtime checks. Case 02 passes validation, runs the pinned fixture, and later the customer restores it with the original service stopped. The difference between *intact* and *complete*, recorded as a signed, anchored statement, is the product.
 
 ## The problem
 
-Software escrow is a paid category, but a deposit is usually proven only as "files were uploaded". Nobody has shown that the deposited package **restores**, nobody independent has signed that claim for *those exact bytes*, and the evidence lives on the escrow agent's platform.
+When a software supplier fails, its customers need the product to keep running. A deposit held in escrow only helps if the deposited package is complete and restorable, and the people relying on it need evidence they can check themselves.
 
-| What a typical encrypted deposit proves | What Exeetqi additionally records |
+Escrow and deposit-verification services already exist, and some of them test deposits. Exeetqi does not claim that nobody does this. This prototype explores a different delivery of the same assurance: **portable, independently verifiable, post-quantum recovery evidence tied to exact package digests and blockchain anchors**. The commercial hypothesis, which is unvalidated, is that buyers value evidence they can verify without relying on a provider's platform.
+
+| Property | How Exeetqi provides it |
 |---|---|
-| A ciphertext exists | The ciphertext opens **only** for the registered trustee (ML-KEM-1024 + X25519, recipient-bound) |
-| The vendor says it works | An independent trustee opened the exact deposit, recomputed its digest and commitment, **ran the pinned fixture**, and signed PASS or FAIL naming those values |
-| Records on the agent's platform | Signed, hash-chained events anchored on a public chain; verified by a free CLI that needs no keys |
-| Restore happens "when needed" | The customer's restore was **demonstrated with the original service stopped** |
+| Confidentiality toward the right recipient | The deposit envelope is encrypted to the trustee's registered ML-KEM-1024 + X25519 keys; the release envelope is encrypted to the designated customer's registered keys. Who can read what is in the table below. |
+| A verdict about the exact bytes | The trustee's signed TEST names the content digest, deposit commitment and test-spec digest; testing one package cannot make another look ready. |
+| Evidence that does not live on a provider's platform | Signed, hash-chained events anchored by hybrid-signed transactions; a free CLI verifies them with no keys. |
+| A recorded restoration | The customer's recovery is a signed event that includes a check that the original service was stopped (the customer's own statement; see limits). |
+
+**Who can read what.** The vendor already has the plaintext (it created the package). The trustee can decrypt the deposit envelope at any time, including before any release, and may retain the plaintext or the key; release is a manual act, not a technical lock. The customer can decrypt only the release envelope, which exists only after the trustee re-encrypts to the customer's registered key. Everyone else sees ciphertext, hashes and public metadata and cannot decrypt.
+
+**What the published digests do and do not hide.** The deterministic `contentDigest` is published in the events. It reveals no content, but anyone who holds or can guess the exact package bytes can confirm they match, so it is a confirmation test for low-entropy or guessable packages. The salted deposit commitment is bound into the ciphertext as authenticated data; it is not a substitute for hiding the digest.
 
 ## How it works
 
@@ -30,14 +36,14 @@ Software escrow is a paid category, but a deposit is usually proven only as "fil
 |---|---|---|---|
 | 1 Prepare | vendor | `prepare` | canonical bundle, deterministic content digest, local smoke test |
 | 2 Deposit | vendor | `deposit` | payload sealed to the trustee with the **salted commitment as authenticated data**; DEPOSIT event |
-| 3 Test | trustee | `test` | opens, recomputes digest and commitment, runs the hash-pinned fixture; TEST PASS/FAIL with the full check vector |
+| 3 Test | trustee | `test` | opens, recomputes digest and commitment, checks every file against the pinned fixture manifest and, only if that matches, runs the hash-pinned fixture; TEST PASS (full check vector) or FAIL (the failed stage). A package that fails an early stage is rejected **before execution** |
 | 4 Request | customer | `request` | signed request naming the PASS, a nonce and a reason |
 | 5 Release | trustee | `release --yes` | manual approval, re-open, re-check, **re-seal to the customer's registered key**; DECLINE is terminal |
-| 6 Recover | customer | `recover` | restore, pinned checks, *original service must be stopped*; RECOVER PASS/FAIL |
-| 7 Verify | anyone | `verify`, `report` | five dimensions, offline or against the chain |
+| 6 Recover | customer | `recover --original-url …` | open, restore, pinned checks; the original service must be stopped (required unless explicitly skipped, in which case the event makes no such claim); RECOVER PASS/FAIL |
+| 7 Verify | anyone | `verify`, `report` | five dimensions, offline or against the chain. **D5 re-runs the public fixture on the verifier's machine; it is separate from the customer's release, decryption and restore.** |
 
 ### The five verification dimensions (never one badge)
-D1 maths valid · D2 registered identity · D3 chain anchoring · D4 trustee-attested restoration · D5 independently reproduced. Offline, D2 and D3 read **UNVERIFIED** (never "failed", never "verified"); D5 needs `--reproduce`. Solid = verified against external ground truth; ringed = computed or claimed; hatched red = FAIL; dashed = not checked; dotted = not run. Status is shape + text + icon; colour is redundant.
+D1 maths valid · D2 registered identity · D3 chain anchoring · D4 trustee-attested restoration (the trustee's signed claim) · D5 independently reproduced (the verifier re-runs the public fixture; separate from the customer's restore). Offline, D2 and D3 read **UNVERIFIED** (never "failed", never "verified"); D5 needs `--reproduce`. Solid = verified against external ground truth; ringed = computed or claimed; hatched red = FAIL; dashed = not checked; dotted = not run. Status is shape + text + icon; colour is redundant.
 
 ## Why QoreChain is essential
 
@@ -55,7 +61,7 @@ By design there is **no smart contract, backend or database**: the chain's regis
 
 Participants: vendor `qor1wqgqequa7nyrtwt69ask92gsxmh03x0gltensg` · trustee `qor1qys4hluc6jak435g7uw3hwfaw8qu02lwphdlya` · customer `qor156u3atc04764r378yf329ypurfwslnhylmfye0`. Roster pinned in [`config/demo-roster.json`](config/demo-roster.json).
 
-**Case 02: `meridian-demo`, restored with the supplier stopped** · [report.json](evidence/report.json) · [proof.html](evidence/proof.html)
+**Case 02: `meridian-demo`, restored with the original service stopped** · [report.json](evidence/report.json) · [proof.html](evidence/proof.html)
 
 | # | Event | Result | Transaction | Block | Block time (UTC) |
 |---|---|---|---|---|---|
@@ -65,7 +71,7 @@ Participants: vendor `qor1wqgqequa7nyrtwt69ask92gsxmh03x0gltensg` · trustee `qo
 | 3 | RELEASE | APPROVE | [`D45A63BD1F1F…1DBF9B`](https://explore.qore.network/tx/D45A63BD1F1F532AB30195C48334FB0F9F104279651862B8694DE029B41DBF9B?network=testnet) | 11097097 | 2026-12-01T16:26:33Z |
 | 4 | RECOVER | PASS | [`0B117F94FCE3…6051BA`](https://explore.qore.network/tx/0B117F94FCE3CB71B061E2A07C186BB8EF02473BEEDB6B63A9C5C69F866051BA?network=testnet) | 11097102 | 2026-12-01T16:26:41Z |
 
-**Case 01: `baseline-demo`, intact but cannot run** · [report.json](evidence/baseline-report.json) · [proof.html](evidence/baseline-proof.html)
+**Case 01: `baseline-demo`, intact but incomplete: rejected by the trustee before execution** · [report.json](evidence/baseline-report.json) · [proof.html](evidence/baseline-proof.html)
 
 | # | Event | Result | Transaction | Block | Block time (UTC) |
 |---|---|---|---|---|---|
@@ -113,9 +119,9 @@ node packages/cli/dist/main.js report evidence/meridian-demo --chain --reproduce
 npm run build:site
 ```
 
-`--chain` needs network access to `https://api-testnet.qore.host`. Behind an HTTP proxy that Node's built-in `fetch` ignores, prefix commands with `NODE_USE_ENV_PROXY=1`. Note on hosting: Netlify appends one small script tag to every HTML file it serves, so the hosted `proof.html` differs from the repository copy by those bytes (the page's content-security policy blocks that script); verify HTML hashes against the repository files, and everything else (JSON, receipts, ciphertext) is served byte-for-byte. Exit codes: `0` ok, `2` validation, `3` authorization or policy, `4` cryptographic or integrity failure, `5` chain unavailable or pending, `6` restoration failure.
+`--chain` needs network access to `https://api-testnet.qore.host`. Behind an HTTP proxy that Node's built-in `fetch` ignores, prefix commands with `NODE_USE_ENV_PROXY=1`. Note on hosting: Netlify appends one small script tag to every HTML file it serves, so the hosted `proof.html` differs from the repository copy by those bytes (the page's content-security policy blocks that script); for the byte-exact offline report use the repository file or the non-HTML download `https://exeetqi.netlify.app/evidence/proof.html.download` (saved as `proof.html`); everything else (JSON, receipts, ciphertext) is served byte-for-byte. Exit codes: `0` ok, `2` validation, `3` authorization or policy, `4` cryptographic or integrity failure, `5` chain unavailable, pending, or a requested verification left incomplete, `6` restoration failure.
 
-**Clean-room result.** The steps above were run from a fresh `git clone` of this repository, with no wallets, no keystore and an empty home directory: `npm ci`, build, 90 tests, three type-checks, offline verify, live verify with reproduction, the baseline verify, report generation and the static site build all passed. Details: [FINAL-RELEASE-REPORT.md](FINAL-RELEASE-REPORT.md).
+**Clean-room result.** The steps above were run from a fresh `git clone` of this repository, with no wallets, no keystore and an empty home directory: `npm ci`, build, 100 tests, three type-checks, offline verify, live verify with reproduction, the baseline verify, report generation and the static site build all passed. Details: [FINAL-RELEASE-REPORT.md](FINAL-RELEASE-REPORT.md).
 
 ### Run your own full lifecycle (needs testnet funds)
 
@@ -134,28 +140,29 @@ bash scripts/demo.sh                                  # the whole lifecycle, ste
 
 | Guarantee | How | Test |
 |---|---|---|
-| Only the registered trustee opens the deposit; only the registered customer opens the release | ML-KEM-1024 + X25519 to registry keys; purpose and AAD bound | wrong key, wrong aad, wrong purpose, flipped byte: all refused |
+| Observers cannot decrypt; the deposit opens for the registered trustee and the release for the registered customer (the vendor already has the plaintext; the trustee can decrypt early) | ML-KEM-1024 + X25519 to registry keys; purpose and AAD bound | wrong key, wrong aad, wrong purpose, flipped byte: all refused |
 | The tested package is the deposited package | trustee names content digest, deposit commitment and test-spec digest; AAD = commitment | a TEST naming digest B cannot make A ready |
 | Events cannot be forged, reordered or replayed | domain-separated hash, signer-role and roster pin, `prevEventHash`, legal transitions | per-event identity and role tests |
 | An anchor is genuine | tx by hash: code 0, exact memo, expected sender, height, `pqc_hybrid_verify` | forged anchors refused on import |
 | A crash never double-spends or double-signs | journal written *before* broadcast; resume looks up the stored hash | lost-response and lost-before-send tests |
 | Release is deliberate | `--yes` required; request signature and commitment re-checked | altered request: release refused |
 
-**Trust assumptions, stated plainly.** The trustee *can* decrypt before release; release is a manual act, not a technical lock, and early decryption is disclosed rather than prevented. Metadata is public: addresses, timing, sizes, hashes. A restore of the synthetic Meridian fixture does not prove production recoverability. "Valid through head X" does not prove no other events exist. Attribution is to pinned addresses, not legal identities. D2 compares signing keys with the key registered **now**; it does not prove which key was registered when an event was signed (the report says so).
+**Trust assumptions, stated plainly.** The trustee *can* decrypt before release and may retain plaintext; release is a manual act, not a technical lock. Metadata is public: addresses, timing, sizes, hashes, and the deterministic content digest (a confirmation test for guessable packages). A restore of the synthetic Meridian fixture does not prove production recoverability. "Valid through head X" does not prove no other events exist. Attribution is to pinned addresses, not legal identities. D2 compares signing keys with the key registered **now**, not at signing time. **The blockchain anchors authenticated statements and their timing; it does not prove that a test was physically executed or that the trustee is organizationally independent.** The original-service-stopped check is the customer's own signed statement. Independent reproduction (D5) is a separate operation by the verifier.
 
-### Final adversarial review (all fixed, 30 regression tests)
-Findings investigated and corrected: identity was checked once per signer instead of for every event; a trustee PASS did not have to carry the complete check vector; supplied ciphertext was not compared with anchored envelope hashes; imported anchor metadata was trusted without a chain check; lifecycle fields (deposit identity, digests, commitment, roles, recipients) were under-checked; the baseline path accepted arbitrary content; concurrent commands could race the journal; inputs lacked size bounds; the standalone page had no CSP. See [FINAL-RELEASE-REPORT.md](FINAL-RELEASE-REPORT.md).
+### Final adversarial reviews (all fixed, regression-tested)
+Round 1 (30 tests): identity was checked once per signer instead of for every event; a trustee PASS did not have to carry the complete check vector; supplied ciphertext was not compared with anchored envelope hashes; imported anchor metadata was trusted without a chain check; lifecycle fields (deposit identity, digests, commitment, roles, recipients) were under-checked; the baseline path accepted arbitrary content; concurrent commands could race the journal; inputs lacked size bounds; the standalone page had no CSP.
+Round 2 (final precision review): the original-service-stopped check is now required for `recover` (or explicitly skipped and then not claimed); the customer RECOVER check vector and test spec are validated; duplicate check identifiers are rejected; REQUEST evidence (deposit, PASS reference, nonce, signed text) must be complete and consistent; a malformed trustee PASS cannot authorize a request or release even with a valid anchor; an explicitly requested `--chain` or `--reproduce` verification that leaves required evidence unverified exits 5, not 0; the journal and the verifier apply the same hybrid-verification rule; two processes cannot drive the same operation; chain and roster consistency is enforced. These are source-review observations that were tested and fixed, not demonstrated exploits. See [FINAL-RELEASE-REPORT.md](FINAL-RELEASE-REPORT.md).
 
 ## Quality evidence
 
 | Check | Result |
 |---|---|
-| Automated tests | **90 pass**: 24 lifecycle (real cryptography, test-only mock ledger), 30 adversarial, 36 contract/report |
+| Automated tests | **100 pass**: 24 lifecycle (real cryptography, test-only mock ledger), 40 adversarial (two review rounds), 36 contract/report |
 | Type-check | `tsc` clean for core, report, CLI and site |
-| Live chain | 6 registrations, 7 anchored events (5 + 2), full recovery with the original service stopped |
+| Live chain | 6 registrations, 7 anchored events (5 + 2); the customer's recovery records that the original service was stopped (their own signed statement) |
 | Fixture stability | 20 of 20 runs, median 117 ms, max 148 ms (limit 60 s) |
 | Browser, proof.html | 7 states × 5 widths: 0 external requests, 0 axe violations, 0 overflow, 0 undersized targets, print PDFs |
-| Browser, website | 6 routes × 5 widths + mobile-menu and tab tests: same results |
+| Browser, website | 7 routes × 5 widths + mobile-menu, case-tab and seat-tab tests: same results |
 | Secret scan | tracked files and full history searched for the participants' recovery phrases and private-key markers (none); keys live outside the repo and the keystore is refused inside any git work tree |
 
 The mock-ledger tests are *not* chain evidence; the chain evidence is [`evidence/`](evidence/). Lighthouse was not run (unavailable in the build environment).

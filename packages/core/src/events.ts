@@ -66,6 +66,9 @@ export function signEvent(acct: Account, chainId: string, e: EventBody): Proof {
 export const requestTextFor = (depositId: string, passEventHash: string, nonce: string, reason: string) =>
   `Exeetqi request v1 | deposit ${depositId} | pass sha256:${passEventHash} | nonce ${nonce} | reason ${reason}`;
 
+export const REQUEST_TEXT_RE = /^Exeetqi request v1 \| deposit ([0-9a-f]{64}) \| pass sha256:([0-9a-f]{64}) \| nonce ([0-9a-f]{32}) \| reason ([^|\r\n]{1,500})$/;
+export function parseRequestText(text: string) { const m = REQUEST_TEXT_RE.exec(text); return m ? { depositId: m[1]!, passEventHash: m[2]!, nonce: m[3]!, reason: m[4]! } : null; }
+
 export const ProofSchema = z.object({
   event: EventBodySchema, statement: z.string(),
   signature: z.object({ signatureType: z.string(), classical: z.object({ keyType: z.string(), publicKey: z.string(), signature: z.string() }), pq: z.object({ algorithmId: z.number(), signature: z.string() }).passthrough().optional() }).passthrough(),
@@ -99,6 +102,7 @@ export function checkProofMath(p: Proof): MathResult {
   } catch (e) {
     problems.push({ id: "signature", expected: "valid hybrid signature", actual: (e as { code?: string }).code ?? (e as Error).message, detail: "signature maths failed" });
   }
+  if (p.event.type === "REQUEST" && !p.request) problems.push({ id: "request-missing", expected: "signed request text and signature", actual: "absent", detail: "a REQUEST event must carry the customer's signed request" });
   if (p.request) {
     try {
       verifyMessage({ chainId: p.event.chainId, signer: p.event.actor, data: p.request.text, signature: p.request.signature as MessageSignature, pqPublicKey: unb64(p.signerKeys.pqPublicKey) });

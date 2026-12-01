@@ -1,9 +1,9 @@
 {
   "schema": "exeetqi.report.v1",
-  "generatedAt": "2026-12-01T18:08:45.164Z",
+  "generatedAt": "2026-12-01T20:34:12.486Z",
   "mode": "live",
   "verifier": {
-    "version": "exeetqi-verifier/0.2.0",
+    "version": "exeetqi-verifier/0.3.0",
     "chainChecked": true,
     "reproduceRun": false
   },
@@ -35,6 +35,16 @@
       "state": "VALID",
       "checks": [
         {
+          "id": "chain-id",
+          "label": "All 2 events name chain qorechain-diana (the pinned roster's chain)",
+          "state": "pass"
+        },
+        {
+          "id": "event-0-evidence",
+          "label": "Event 0 (DEPOSIT): evidence is complete and self-consistent (check vector, test spec, request fields)",
+          "state": "pass"
+        },
+        {
           "id": "event-0-math",
           "label": "Event 0 (DEPOSIT): hash, statement and both signatures are consistent",
           "state": "pass"
@@ -42,6 +52,11 @@
         {
           "id": "event-0-link",
           "label": "Event 0: previous hash, deposit identity, digest, commitment, signer role and transition are consistent",
+          "state": "pass"
+        },
+        {
+          "id": "event-1-evidence",
+          "label": "Event 1 (TEST): evidence is complete and self-consistent (check vector, test spec, request fields)",
           "state": "pass"
         },
         {
@@ -75,12 +90,12 @@
           "state": "pass"
         },
         {
-          "id": "chain-key-ltensg",
+          "id": "chain-key-1",
           "label": "vendor: signing key equals the key registered on chain now",
           "state": "pass"
         },
         {
-          "id": "chain-key-phdlya",
+          "id": "chain-key-2",
           "label": "trustee: signing key equals the key registered on chain now",
           "state": "pass"
         }
@@ -110,14 +125,7 @@
           "state": "fail",
           "expected": "PASS",
           "actual": "FAIL",
-          "detail": "Trustee restoration test failed. Failing checks: pinned-fixture"
-        },
-        {
-          "id": "check-vector",
-          "label": "TEST carries the complete required check vector",
-          "state": "fail",
-          "expected": "envelope-hash, decrypt, bundle-valid, content-digest, deposit-commitment, pinned-fixture, health, invoice-INV-001, unknown-invoice-404",
-          "actual": "missing: health, invoice-INV-001, unknown-invoice-404"
+          "detail": "The trustee did not pass the package. Execution stops at the first failed stage; failing checks: pinned-fixture"
         },
         {
           "id": "trustee-rostered",

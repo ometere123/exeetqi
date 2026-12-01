@@ -30,7 +30,7 @@ export function SiteHeader() {
         <Wordmark />
         <nav aria-label="Primary" className="hidden min-[1120px]:block">
           <ul className="flex items-center">
-            {NAV.map((l) => { const cur = isActive(path, l.href); return (
+            {NAV.filter((l) => l.desktop).map((l) => { const cur = isActive(path, l.href); return (
               <li key={l.href}>
                 <Link href={l.href} aria-current={cur ? "page" : undefined}
                   className={`label inline-flex min-h-11 items-center gap-1.5 px-2.5 text-[11px] no-underline transition-colors duration-150 min-[1280px]:px-3 ${cur ? "bg-tag text-ink" : "text-ink hover:bg-ink hover:text-bg"}`}>

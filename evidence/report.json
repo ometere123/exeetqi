@@ -1,9 +1,9 @@
 {
   "schema": "exeetqi.report.v1",
-  "generatedAt": "2026-12-01T18:08:42.858Z",
+  "generatedAt": "2026-12-01T20:34:10.258Z",
   "mode": "live",
   "verifier": {
-    "version": "exeetqi-verifier/0.2.0",
+    "version": "exeetqi-verifier/0.3.0",
     "chainChecked": true,
     "reproduceRun": true
   },
@@ -35,6 +35,16 @@
       "state": "VALID",
       "checks": [
         {
+          "id": "chain-id",
+          "label": "All 5 events name chain qorechain-diana (the pinned roster's chain)",
+          "state": "pass"
+        },
+        {
+          "id": "event-0-evidence",
+          "label": "Event 0 (DEPOSIT): evidence is complete and self-consistent (check vector, test spec, request fields)",
+          "state": "pass"
+        },
+        {
           "id": "event-0-math",
           "label": "Event 0 (DEPOSIT): hash, statement and both signatures are consistent",
           "state": "pass"
@@ -42,6 +52,11 @@
         {
           "id": "event-0-link",
           "label": "Event 0: previous hash, deposit identity, digest, commitment, signer role and transition are consistent",
+          "state": "pass"
+        },
+        {
+          "id": "event-1-evidence",
+          "label": "Event 1 (TEST): evidence is complete and self-consistent (check vector, test spec, request fields)",
           "state": "pass"
         },
         {
@@ -55,6 +70,11 @@
           "state": "pass"
         },
         {
+          "id": "event-2-evidence",
+          "label": "Event 2 (REQUEST): evidence is complete and self-consistent (check vector, test spec, request fields)",
+          "state": "pass"
+        },
+        {
           "id": "event-2-math",
           "label": "Event 2 (REQUEST): hash, statement and both signatures are consistent",
           "state": "pass"
@@ -65,6 +85,11 @@
           "state": "pass"
         },
         {
+          "id": "event-3-evidence",
+          "label": "Event 3 (RELEASE): evidence is complete and self-consistent (check vector, test spec, request fields)",
+          "state": "pass"
+        },
+        {
           "id": "event-3-math",
           "label": "Event 3 (RELEASE): hash, statement and both signatures are consistent",
           "state": "pass"
@@ -72,6 +97,11 @@
         {
           "id": "event-3-link",
           "label": "Event 3: previous hash, deposit identity, digest, commitment, signer role and transition are consistent",
+          "state": "pass"
+        },
+        {
+          "id": "event-4-evidence",
+          "label": "Event 4 (RECOVER): evidence is complete and self-consistent (check vector, test spec, request fields)",
           "state": "pass"
         },
         {
@@ -125,17 +155,17 @@
           "state": "pass"
         },
         {
-          "id": "chain-key-ltensg",
+          "id": "chain-key-1",
           "label": "vendor: signing key equals the key registered on chain now",
           "state": "pass"
         },
         {
-          "id": "chain-key-phdlya",
+          "id": "chain-key-2",
           "label": "trustee: signing key equals the key registered on chain now",
           "state": "pass"
         },
         {
-          "id": "chain-key-lmfye0",
+          "id": "chain-key-3",
           "label": "customer: signing key equals the key registered on chain now",
           "state": "pass"
         }
@@ -305,6 +335,7 @@
     }
   ],
   "limits": [
+    "The original-service-stopped check is the customer's own signed statement (connection refused at the stated address); no third party observed it.",
     "Identity (D2) compares each signing key with the key registered on chain NOW; it does not prove which key was registered when the event was signed.",
     "The roster file was supplied by the person running this verification; its pinning is outside this report."
   ]

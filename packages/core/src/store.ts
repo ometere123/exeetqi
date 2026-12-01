@@ -4,6 +4,7 @@ import { basename, join } from "node:path";
 import { EXIT, fail } from "./errors.js";
 import { checkProofMath, depositIdOf, eventHash, parseProof, proofBytes, type Proof, type EventType } from "./events.js";
 import { verifyAnchorOnChain } from "./anchor-check.js";
+import { checkEvidence } from "./evidence-rules.js";
 import type { Chain } from "./chain.js";
 import { fingerprintOf } from "./vault.js";
 import { atomicWrite, sha256Hex, unb64 } from "./util.js";
@@ -49,8 +50,13 @@ export class CaseStore {
   isVerified(hash: string) { return existsSync(join(this.dir, "events", ".verified", `${hash}.json`)); }
   /** Refuses to use events whose anchors were never checked against the chain for a security-sensitive operation. */
   requireVerified(...ps: (Proof | undefined)[]) {
-    for (const p of ps) if (p && !this.isVerified(eventHash(p.event)))
-      fail("EXQ-807", `${p.event.type} ${eventHash(p.event).slice(0, 10)}... was imported without chain verification of its anchor; re-import it with the chain reachable before acting on it`, EXIT.CRYPTO);
+    for (const p of ps) {
+      if (!p) continue;
+      if (!this.isVerified(eventHash(p.event)))
+        fail("EXQ-807", `${p.event.type} ${eventHash(p.event).slice(0, 10)}... was imported without chain verification of its anchor; re-import it with the chain reachable before acting on it`, EXIT.CRYPTO);
+      // A valid anchor is not enough: the event's own evidence (check vector, request fields) must also be complete and consistent.
+      const bad = checkEvidence(p); if (bad) fail(bad.code, `${p.event.type} ${eventHash(p.event).slice(0, 10)}... cannot authorize an operation: ${bad.message}`, EXIT.CRYPTO);
+    }
   }
   saveEnvelope(bytes: Uint8Array): string { const h = sha256Hex(bytes); atomicWrite(join(this.dir, "envelopes", `${h}.qoreseal`), "qoreseal:" + Buffer.from(bytes).toString("base64url"), 0o600); return h; }
   envelope(hash: string): Uint8Array | null {
@@ -125,6 +131,8 @@ export function validateIncoming(store: CaseStore, p: Proof, roster: Roster) {
   const m = checkProofMath(p);
   if (!m.ok) fail("EXQ-802", `proof maths failed: ${m.problems.map((x) => x.id + ": " + x.detail).join("; ")}`, EXIT.CRYPTO);
   if (!p.anchor) fail("EXQ-802", "proof is not anchored; only confirmed events are exchanged", EXIT.CHAIN);
+  if (roster.chainId && p.event.chainId !== roster.chainId) fail("EXQ-812", `event is for chain ${p.event.chainId} but the pinned roster is for ${roster.chainId}`, EXIT.CRYPTO);
+  const bad = checkEvidence(p); if (bad) fail(bad.code, `${p.event.type}: ${bad.message}`, EXIT.CRYPTO);
   assertRoleAndRoster(p, roster);
   assertLinkAndTransition(store, p);
 }
@@ -164,6 +172,7 @@ export async function importFrom(store: CaseStore, src: string, roster: Roster, 
     const h = eventHash(p.event);
     if (store.has(h)) { if (opts.chain && !store.isVerified(h)) { const v = await verifyAnchorOnChain(opts.chain, p); if (v.ok) store.markVerified(h, { height: p.anchor!.height, at: new Date().toISOString() }); } continue; }
     validateIncoming(store, p, roster);
+    if (opts.chain && p.event.chainId !== opts.chain.chainId) fail("EXQ-812", `event is for chain ${p.event.chainId} but the connected chain is ${opts.chain.chainId}`, EXIT.CRYPTO);
     let verified = false;
     if (opts.chain) {
       const v = await verifyAnchorOnChain(opts.chain, p);

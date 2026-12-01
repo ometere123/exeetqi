@@ -111,6 +111,13 @@ export interface Proof {
 }
 export declare function signEvent(acct: Account, chainId: string, e: EventBody): Proof;
 export declare const requestTextFor: (depositId: string, passEventHash: string, nonce: string, reason: string) => string;
+export declare const REQUEST_TEXT_RE: RegExp;
+export declare function parseRequestText(text: string): {
+    depositId: string;
+    passEventHash: string;
+    nonce: string;
+    reason: string;
+} | null;
 export declare const ProofSchema: z.ZodObject<{
     event: z.ZodObject<{
         schema: z.ZodLiteral<"exeetqi.event.v1">;

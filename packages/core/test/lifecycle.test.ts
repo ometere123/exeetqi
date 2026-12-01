@@ -195,7 +195,7 @@ describe("journal, crash recovery and failure modes", () => {
     const r = await release(s.t, "c1", "decline"); expect(r.proof.event.result).toBe("DECLINE"); expect(r.proof.event.envelopeHash).toBeNull();
     expect(caseStatus(s.t, "c1").packageState).toBe("DECLINED");
     await importFrom(caseStore(s.c, "c1"), join(s.exd, "c1"), s.ros, { chain: s.ch });
-    expect(await code(() => recover(s.c, "c1", join(tmp, "nope")))).toBe("EXQ-700");
+    expect(await code(() => recover(s.c, "c1", join(tmp, "nope"), { originalUrl: "http://127.0.0.1:1" }))).toBe("EXQ-700");
   });
   it("freshness: FRESH under N days, STALE after (FR-13)", async () => {
     const s = await setup("fresh"); await dep(s);
@@ -239,7 +239,7 @@ describe("negative security tests (PDF TEST-06/07/08)", () => {
     const ts = caseStore(s.t, "c7"); await importFrom(ts, join(s.exd, "c7"), s.ros, { chain: s.ch });
     const f = readdirSync(join(ts.dir, "events")).sort().at(-1)!; const pth = join(ts.dir, "events", f);
     const p = JSON.parse(readFileSync(pth, "utf8")); p.request.text = p.request.text.replace("audit", "steal"); writeFileSync(pth, JSON.stringify(p));
-    expect(await code(() => release(s.t, "c7", "approve"))).toBe("EXQ-601");
+    expect(await code(() => release(s.t, "c7", "approve"))).toBe("EXQ-811");   // the request no longer matches what the event committed to
     expect(ts.proofs().filter((x) => x.event.type === "RELEASE")).toHaveLength(0);
   });
 });

@@ -3,7 +3,7 @@ import { ArrowUpRight } from "lucide-react";
 import { REPO } from "@/lib/site";
 
 const GROUPS = [
-  { h: "Product", items: [["Overview", "/"], ["Lifecycle", "/lifecycle/"], ["Limits", "/limits/"]] },
+  { h: "Product", items: [["Overview", "/"], ["Guided tour", "/guide/"], ["Lifecycle", "/lifecycle/"], ["Limits", "/limits/"]] },
   { h: "Evidence", items: [["Both cases", "/evidence/"], ["proof.html", "/evidence/proof.html"], ["report.json", "/evidence/report.json"], ["Downloads", "/downloads/"]] },
   { h: "Verify", items: [["Reproduce locally", "/reproduce/"], ["Exit codes", "/reproduce/#exit"]] },
 ] as const;

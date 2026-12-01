@@ -6,12 +6,13 @@ import { EXIT, fail } from "./errors.js";
 import { checkProofMath, eventHash, parseProof } from "./events.js";
 import { parseReport } from "./contract.js";
 import { anchorProblems } from "./anchor-check.js";
+import { checkEvidence, originalStoppedProven } from "./evidence-rules.js";
 import { PINNED_FIXTURE_ID } from "./pinned.js";
 import { REQUIRED_TEST_CHECKS, runPinnedFixture, testSpecDigest } from "./runner.js";
 import { ACTOR_ROLE, MAX_CASE_ENTRIES, MAX_PROOF_BYTES, checkTransition, decodeEnvelopeText, readBounded } from "./store.js";
 import { fingerprintOf } from "./vault.js";
 import { sha256Hex, unb64 } from "./util.js";
-export const VERIFIER_VERSION = "exeetqi-verifier/0.2.0";
+export const VERIFIER_VERSION = "exeetqi-verifier/0.3.0";
 /** The QoreChain explorer's testnet view of a transaction (the default view is mainnet, which cannot find testnet hashes). */
 export const explorerTxUrl = (hash) => `https://explore.qore.network/tx/${hash}?network=testnet`;
 const pass = (id, label, detail) => ({ id, label, state: "pass", ...(detail ? { detail } : {}) });
@@ -27,6 +28,8 @@ function loadProofs(dir) {
 }
 export async function verifyDir(o) {
     const proofs = loadProofs(o.dir);
+    if (o.roster.chainId && o.chain && o.roster.chainId !== o.chain.chainId)
+        fail("EXQ-812", `the pinned roster is for chain ${o.roster.chainId} but the connected chain is ${o.chain.chainId}`, EXIT.VALIDATION);
     const chainWanted = !!o.chain;
     let chainReachable = chainWanted;
     const limits = [];
@@ -36,7 +39,16 @@ export async function verifyDir(o) {
     const d1 = [];
     if (proofs.length === 0)
         d1.push(pass("no-events", "No events found in this folder; nothing to check"));
+    const expectedChain = o.roster.chainId ?? o.chain?.chainId ?? first?.chainId;
+    if (proofs.length) {
+        const off = proofs.findIndex((p) => p.event.chainId !== expectedChain);
+        d1.push(off < 0 ? pass("chain-id", `All ${proofs.length} events name chain ${expectedChain}${o.roster.chainId ? " (the pinned roster's chain)" : ""}`) : bad("chain-id", "Every event names the expected chain", String(expectedChain), `event ${off}: ${proofs[off].event.chainId}`));
+    }
     proofs.forEach((p, i) => {
+        const ev = checkEvidence(p);
+        d1.push(ev === null ? pass(`event-${i}-evidence`, `Event ${i} (${p.event.type}): evidence is complete and self-consistent (check vector, test spec, request fields)`) : bad(`event-${i}-evidence`, `Event ${i} (${p.event.type}): ${ev.message}`, "complete, non-contradictory evidence", ev.message, ev.code));
+        if (p.event.type === "RECOVER" && p.event.result === "PASS" && !originalStoppedProven(p))
+            limits.push(`Event ${i} (RECOVER) does not record that the original service was stopped; this report makes no claim about it.`);
         const m = checkProofMath(p);
         if (m.ok)
             d1.push(pass(`event-${i}-math`, `Event ${i} (${p.event.type}): hash, statement and both signatures are consistent`));
@@ -71,6 +83,8 @@ export async function verifyDir(o) {
         catch { /* reported below */ }
         d1.push(actual === e.envelopeHash ? pass(`event-${i}-ciphertext`, `Event ${i} (${e.type}): supplied ciphertext hashes to the anchored envelope hash`) : bad(`event-${i}-ciphertext`, `Event ${i} (${e.type}): supplied ciphertext hashes to the anchored envelope hash`, e.envelopeHash, actual));
     });
+    if (proofs.some((p) => originalStoppedProven(p)))
+        limits.push("The original-service-stopped check is the customer's own signed statement (connection refused at the stated address); no third party observed it.");
     const d1State = d1.some((c) => c.state === "fail") ? "FAIL" : "VALID";
     // ---- D2: identity (every event, not just the last per signer) ----
     const d2 = [];
@@ -93,10 +107,12 @@ export async function verifyDir(o) {
         try {
             const seen = new Map();
             let all = true;
+            let ki = 0;
             for (const p of proofs) {
                 const key = `${p.event.actor}|${p.signerKeys.pqPublicKey}`;
                 if (seen.has(key))
                     continue;
+                ki++;
                 const k = await o.chain.pqKey(p.event.actor);
                 const party = o.roster.parties.find((x) => x.address === p.event.actor);
                 if (!party) {
@@ -106,16 +122,16 @@ export async function verifyDir(o) {
                 if (!k.registered || !k.publicKey) {
                     all = false;
                     seen.set(key, false);
-                    d2.push(bad(`chain-key-${p.event.actor.slice(-6)}`, `${party.role}: ML-DSA-87 key registered on chain`, "registered", "not registered"));
+                    d2.push(bad(`chain-key-${ki}`, `${party.role}: ML-DSA-87 key registered on chain`, "registered", "not registered"));
                     continue;
                 }
                 const same = Buffer.from(k.publicKey).equals(Buffer.from(unb64(p.signerKeys.pqPublicKey)));
                 seen.set(key, same);
                 if (same)
-                    d2.push(pass(`chain-key-${p.event.actor.slice(-6)}`, `${party.role}: signing key equals the key registered on chain now`));
+                    d2.push(pass(`chain-key-${ki}`, `${party.role}: signing key equals the key registered on chain now`));
                 else {
                     all = false;
-                    d2.push(skip(`chain-key-${p.event.actor.slice(-6)}`, `${party.role}: an event's signing key differs from the key registered now`, "The current registry key differs from a key that signed. Historical identity is not established by this check; this is UNVERIFIED, not a pass and not proof of forgery."));
+                    d2.push(skip(`chain-key-${ki}`, `${party.role}: an event's signing key differs from the key registered now`, "The current registry key differs from a key that signed. Historical identity is not established by this check; this is UNVERIFIED, not a pass and not proof of forgery."));
                 }
             }
             allChainKeysMatch = all;
@@ -170,15 +186,17 @@ export async function verifyDir(o) {
         const e = test.event, d = dep.event;
         const trusteeOk = o.roster.parties.some((x) => x.role === "trustee" && x.address === e.actor) && d.recipientAddress === e.actor;
         const cs = [];
-        cs.push(e.result === "PASS" ? pass("test-result", "Trustee's TEST result is PASS") : bad("test-result", "Trustee's TEST result is PASS", "PASS", e.result ?? "null", "Trustee restoration test failed. Failing checks: " + e.checks.filter((c) => !c.passed).map((c) => c.id).join(", ")));
+        cs.push(e.result === "PASS" ? pass("test-result", "Trustee's TEST result is PASS") : bad("test-result", "Trustee's TEST result is PASS", "PASS", e.result ?? "null", "The trustee did not pass the package. Execution stops at the first failed stage; failing checks: " + e.checks.filter((c) => !c.passed).map((c) => c.id).join(", ")));
         const have = new Map(e.checks.map((c) => [c.id, c.passed]));
         const missing = REQUIRED_TEST_CHECKS.filter((id) => !have.has(id));
         const failing = REQUIRED_TEST_CHECKS.filter((id) => have.get(id) === false);
-        cs.push(missing.length === 0 ? pass("check-vector", "TEST carries the complete required check vector") : bad("check-vector", "TEST carries the complete required check vector", REQUIRED_TEST_CHECKS.join(", "), `missing: ${missing.join(", ")}`));
+        if (e.result === "PASS")
+            cs.push(missing.length === 0 ? pass("check-vector", "TEST carries the complete required check vector") : bad("check-vector", "TEST carries the complete required check vector", REQUIRED_TEST_CHECKS.join(", "), `missing: ${missing.join(", ")}`));
         if (e.result === "PASS" && failing.length)
             cs.push(bad("check-consistency", "A PASS has every required check passed", "all required checks passed", `failed: ${failing.join(", ")}`, "The trustee's PASS contradicts its own failed checks."));
-        if (e.result === "FAIL" && missing.length === 0 && failing.length === 0)
-            cs.push(bad("check-consistency", "A FAIL names at least one failed required check", "at least one failed check", "none failed", "The trustee's FAIL contradicts its own checks."));
+        // A FAIL legitimately stops at the first failed stage (for example before execution), so later checks are not required.
+        if (e.result === "FAIL" && failing.length === 0)
+            cs.push(bad("check-consistency", "A FAIL names at least one failed check", "at least one failed check", "none failed", "The trustee's FAIL contradicts its own checks."));
         cs.push(trusteeOk ? pass("trustee-rostered", "TEST signed by the rostered trustee the deposit was sealed to") : bad("trustee-rostered", "TEST signed by the rostered trustee the deposit was sealed to", d.recipientAddress ?? "null", e.actor));
         cs.push(e.contentDigest === d.contentDigest ? pass("test-digest", "TEST names the exact deposited content digest") : bad("test-digest", "TEST names the exact deposited content digest", d.contentDigest ?? "null", e.contentDigest ?? "null"));
         cs.push(e.depositCommitment === d.depositCommitment ? pass("test-commitment", "TEST names the exact deposit commitment") : bad("test-commitment", "TEST names the exact deposit commitment", d.depositCommitment ?? "null", e.depositCommitment ?? "null"));
@@ -232,5 +250,8 @@ export async function verifyDir(o) {
         events, limits,
     });
     const anyFail = Object.values(report.dimensions).some((d) => d.state === "FAIL");
-    return { report, exitCode: anyFail ? EXIT.CRYPTO : chainWanted && !chainReachable ? EXIT.CHAIN : EXIT.OK };
+    const dd = report.dimensions;
+    // A verification the caller explicitly asked for must not end in general success while its evidence is still unverified.
+    const incomplete = (chainWanted && proofs.length > 0 && (dd.d2.state !== "VERIFIED" || dd.d3.state !== "VERIFIED")) || (!!o.reproduceFixtureDir && dd.d5.state !== "REPRODUCED");
+    return { report, exitCode: anyFail ? EXIT.CRYPTO : incomplete ? EXIT.CHAIN : EXIT.OK };
 }

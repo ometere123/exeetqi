@@ -41,12 +41,12 @@ function CaseView({ r, id, verdict, files }: { r: Report; id: string; verdict: s
 export default function Evidence() {
   const good = loadReport(), base = loadReport("baseline-report.json");
   const panels: CasePanel[] = [
-    { id: "meridian-demo", label: "Restored", sub: `${good.caseId} · ${good.events.length} events`, content: <CaseView r={good} id="meridian-demo" verdict="Restored with the supplier stopped." files={[["proof.html", "/evidence/proof.html"], ["report.json", "/evidence/report.json"]]} /> },
-    { id: "baseline-demo", label: "Cannot run", sub: `${base.caseId} · ${base.events.length} events`, content: <CaseView r={base} id="baseline-demo" verdict="Intact, signed, anchored. Cannot run." files={[["proof.html", "/evidence/baseline-proof.html"], ["report.json", "/evidence/baseline-report.json"]]} /> },
+    { id: "meridian-demo", label: "Restored", sub: `${good.caseId} · ${good.events.length} events`, content: <CaseView r={good} id="meridian-demo" verdict="Restored by the customer, original service stopped." files={[["proof.html", "/evidence/proof.html"], ["report.json", "/evidence/report.json"]]} /> },
+    { id: "baseline-demo", label: "Incomplete", sub: `${base.caseId} · ${base.events.length} events`, content: <CaseView r={base} id="baseline-demo" verdict="Intact, signed, anchored. A required file is missing: rejected before execution." files={[["proof.html", "/evidence/baseline-proof.html"], ["report.json", "/evidence/baseline-report.json"]]} /> },
   ];
   return (
     <>
-      <PageTitle folio="03 / 06" lede="Computed by the exeetqi verifier against the chain at the time shown. This page displays the result; reproduce it to check it.">The evidence.</PageTitle>
+      <PageTitle folio="04 / 07" lede="Computed by the exeetqi verifier against the chain at the time shown. This page displays the result; reproduce it to check it.">The evidence.</PageTitle>
       <div className="pb-8 pt-10"><CaseTabs panels={panels} /></div>
     </>
   );

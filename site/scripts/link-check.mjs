@@ -9,7 +9,7 @@ const out = path.resolve(import.meta.dirname, "../out");
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".png": "image/png", ".txt": "text/plain", ".md": "text/plain", ".exq": "application/json", ".qoreseal": "text/plain" };
 const server = createServer((req, res) => { let p = decodeURIComponent(new URL(req.url, "http://x").pathname); let f = path.join(out, p); if (existsSync(f) && statSync(f).isDirectory()) f = path.join(f, "index.html"); if (!existsSync(f)) { res.writeHead(404); return res.end("nf"); } res.writeHead(200, { "content-type": types[path.extname(f)] ?? "application/octet-stream" }); res.end(readFileSync(f)); }).listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
-const routes = ["/", "/lifecycle/", "/evidence/", "/reproduce/", "/downloads/", "/limits/"];
+const routes = ["/", "/guide/", "/lifecycle/", "/evidence/", "/reproduce/", "/downloads/", "/limits/"];
 const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
 const internal = new Map(), external = new Map();
 for (const r of routes) {

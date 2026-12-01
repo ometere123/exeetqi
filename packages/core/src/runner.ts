@@ -28,6 +28,9 @@ export const TEST_SPEC = {
 } as const;
 /** The complete check vector a trustee TEST event must carry. A PASS must contain every id with passed=true. */
 export const REQUIRED_TEST_CHECKS = ["envelope-hash", "decrypt", "bundle-valid", "content-digest", "deposit-commitment", "pinned-fixture", "health", "invoice-INV-001", "unknown-invoice-404"] as const;
+/** The check vector a customer RECOVER PASS must carry. `original-service-stopped` is reported separately (see evidence-rules). */
+export const REQUIRED_RECOVER_CHECKS = ["decrypt", "content-digest", "deposit-commitment", "pinned-fixture", "restored-files", "health", "invoice-INV-001", "unknown-invoice-404"] as const;
+export const ORIGINAL_STOPPED_CHECK = "original-service-stopped";
 export const testSpecDigest = () => sha256Hex(jcs(TEST_SPEC));
 
 /** Is this exact file set the pinned fixture? */

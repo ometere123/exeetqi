@@ -31,7 +31,7 @@ export interface Prepared {
     };
     bytes: number;
 }
-/** `baseline` builds the PDF's comparison case: a bundle that is intact but cannot run (e.g. a missing config file). It is never the pinned fixture, its smoke record says so, and the trustee test must FAIL it. */
+/** `baseline` builds the PDF's comparison case: the pinned fixture with at least one required file removed. It is never the pinned fixture, its smoke record says so, and the trustee rejects it at the pinned-fixture validation, before any execution. */
 export declare function prepare(c: Ctx, fixtureDir: string, o?: {
     baseline?: boolean;
 }): Promise<Prepared>;
@@ -87,6 +87,7 @@ export declare function release(c: Ctx, caseId: string, decision: "approve" | "d
 export declare function recover(c: Ctx, caseId: string, outDir: string, o?: {
     releaseRef?: string;
     originalUrl?: string;
+    skipOriginalCheck?: boolean;
 }): Promise<{
     proof: Proof;
     duplicate: boolean;

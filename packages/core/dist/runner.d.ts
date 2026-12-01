@@ -49,6 +49,9 @@ export declare const TEST_SPEC: {
 };
 /** The complete check vector a trustee TEST event must carry. A PASS must contain every id with passed=true. */
 export declare const REQUIRED_TEST_CHECKS: readonly ["envelope-hash", "decrypt", "bundle-valid", "content-digest", "deposit-commitment", "pinned-fixture", "health", "invoice-INV-001", "unknown-invoice-404"];
+/** The check vector a customer RECOVER PASS must carry. `original-service-stopped` is reported separately (see evidence-rules). */
+export declare const REQUIRED_RECOVER_CHECKS: readonly ["decrypt", "content-digest", "deposit-commitment", "pinned-fixture", "restored-files", "health", "invoice-INV-001", "unknown-invoice-404"];
+export declare const ORIGINAL_STOPPED_CHECK = "original-service-stopped";
 export declare const testSpecDigest: () => string;
 /** Is this exact file set the pinned fixture? */
 export declare function isPinnedFileSet(files: {

@@ -20,6 +20,6 @@ h1{font-stretch:70%;font-weight:800;text-transform:uppercase;letter-spacing:-.01
 .s{font:500 10px M,monospace;letter-spacing:.06em;padding:2px 6px;border:2px solid #0D0D0C}.solid{background:#0D0D0C;color:#E7E5DF}.ring{background:#F4F3EF;box-shadow:inset 0 0 0 2px #F4F3EF,inset 0 0 0 3px #0D0D0C}
 .fail{background:repeating-linear-gradient(135deg,#C8300B 0 5px,#9d2407 5px 10px);color:#fff;border-color:#C8300B}.nr{border-style:dotted;color:#4A4A45;border-color:#4A4A45}
 </style><div><div class=k>Exeetqi · QoreChain testnet · real on-chain evidence</div><h1>Survive your supplier.</h1><div class=sub><b>Prove</b> the deposit restores. Verify with no keys.</div></div>
-<div class=cases>${tag(base, "Intact. Cannot run.", true)}${tag(good, "Restored. Supplier stopped.", false)}</div>`;
+<div class=cases>${tag(base, "Intact. Incomplete.", true)}${tag(good, "Restored. Original stopped.", false)}</div>`;
 const b = await chromium.launch(); const pg = await b.newPage({ viewport: { width: 1200, height: 630 } }); const tmp = path.join(root, "site/.featured-tmp.html"); writeFileSync(tmp, html); await pg.goto("file://" + tmp); await pg.evaluate(() => document.fonts.ready); await pg.waitForTimeout(500);
 const buf = await pg.screenshot(); writeFileSync(path.join(root, "docs/featured-image.png"), buf); writeFileSync(path.join(root, "site/public/featured.png"), buf); await b.close(); (await import("node:fs")).unlinkSync(tmp); console.log("featured image", buf.length, "bytes");

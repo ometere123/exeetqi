@@ -21,6 +21,8 @@ export interface Op {
 export declare const UNRESOLVED: OpState[];
 /** Cross-process mutex around "check unresolved, then record PREPARED" so two commands cannot both pass the check. */
 export declare function withLock<T>(dir: string, fn: () => T): T;
+/** Per-operation lock for the network phase (sign, broadcast, confirm, resume): two processes can never drive the same operation. */
+export declare function withOpLock<T>(dir: string, opId: string, fn: () => Promise<T>): Promise<T>;
 export declare class Journal {
     readonly dir: string;
     constructor(dir: string);

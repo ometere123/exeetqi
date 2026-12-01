@@ -9,7 +9,8 @@ import { isSignBytesRefusal } from "@qorechain/qoresign/network";
 import { createHash } from "node:crypto";
 import type { Chain } from "./chain.js";
 import { EXIT, fail } from "./errors.js";
-import { Journal, UNRESOLVED, withLock, type Op } from "./journal.js";
+import { Journal, UNRESOLVED, withLock, withOpLock, type Op } from "./journal.js";
+import { txProblems } from "./anchor-check.js";
 import type { Account } from "./vault.js";
 import { fromHex, sleep as realSleep, toHex } from "./util.js";
 
@@ -50,6 +51,9 @@ export function prepareOp(journal: Journal, acct: Account, i: AnchorInput): Op {
 
 /** Drive an operation as far as it can go; safe to call again (resume). Returns the op in its latest state. */
 export async function driveOp(journal: Journal, chain: Chain, acct: Account, opId: string, clock: Clock = realClock): Promise<Op> {
+  return withOpLock(journal.dir, opId, () => driveOpLocked(journal, chain, acct, opId, clock));
+}
+async function driveOpLocked(journal: Journal, chain: Chain, acct: Account, opId: string, clock: Clock): Promise<Op> {
   let op = journal.get(opId); if (!op) return fail("EXQ-503", `unknown operation ${opId}`, EXIT.VALIDATION);
   if (op.state === "CONFIRMED" || op.state === "FAILED") return op;
 
@@ -92,9 +96,9 @@ async function confirmByHash(journal: Journal, chain: Chain, op: Op, clock: Cloc
   for (;;) {
     const tx = await chain.getTx(op.txHash!);
     if (tx) {
-      if (tx.code !== 0) return journal.put({ ...op, state: "FAILED", note: `committed with code ${tx.code}: ${tx.rawLog}` });
-      if (tx.memo !== op.memo) return journal.put({ ...op, state: "FAILED", note: `memo mismatch: ${tx.memo}` });
-      if (!tx.senders.includes(op.actor)) return journal.put({ ...op, state: "FAILED", note: `sender mismatch: ${tx.senders.join(",")}` });
+      // Same rules as the independent verifier (code, exact memo, sender, hybrid verification event).
+      const problems = txProblems(tx, op.eventHash, op.actor);
+      if (problems.length) return journal.put({ ...op, state: "FAILED", note: `anchor transaction does not match the event: ${problems.map((x) => `${x.label} (expected ${x.expected}, actual ${x.actual})`).join("; ")}` });
       return journal.put({ ...op, state: "CONFIRMED", height: tx.height, confirmedAt: tx.timestamp, note: undefined });
     }
     if (clock.now() - start >= budgetMs) break;

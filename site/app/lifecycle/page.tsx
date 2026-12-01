@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Lifecycle" };
 const STEPS = [
   ["Prepare", "vendor", "prepare", "Canonical JSON bundle from the pinned Meridian Billing fixture. The vendor runs the local smoke test; no pass, no deposit."],
   ["Deposit", "vendor", "deposit", "The payload (bundle + random salt) is sealed to the registered trustee with the deposit commitment as authenticated data. A DEPOSIT event is signed and anchored."],
-  ["Test", "trustee", "test", "The trustee, not the vendor, opens the envelope, recomputes the digest and commitment, runs the hash-pinned fixture, and anchors PASS or FAIL naming the exact digest, commitment and test spec."],
+  ["Test", "trustee", "test", "The trustee, not the vendor, opens the envelope, recomputes the digest and commitment, checks every file against the pinned fixture manifest and, only if that matches, runs the hash-pinned fixture. It anchors PASS or FAIL naming the exact digest, commitment and test spec. A package that fails an early stage is rejected before execution."],
   ["Request", "customer", "request", "The customer signs a request naming the deposit, the PASS event, a nonce and a reason. Without a PASS there is no request."],
   ["Release", "trustee", "release", "After a manual review the trustee re-validates the request, re-opens and re-checks the deposit, re-seals it to the customer's current registered key, and anchors RELEASE. A DECLINE is terminal."],
   ["Recover", "customer", "recover", "The customer opens the released envelope, restores the files, runs the pinned checks with the original service stopped, and anchors RECOVER."],
@@ -20,7 +20,7 @@ export default function Lifecycle() {
   const ev = (t: string) => r.events.find((e) => e.type === t.toUpperCase());
   return (
     <>
-      <PageTitle folio="02 / 06" lede="Participants never share a service, only files. Integrity comes from hashes and anchors; confidentiality comes from the envelope.">Six steps. Six receipts.</PageTitle>
+      <PageTitle folio="03 / 07" lede="Participants never share a service, only files. Integrity comes from hashes and anchors; confidentiality comes from the envelope.">Six steps. Six receipts.</PageTitle>
       <ol className="border-b border-line">
         {STEPS.map(([name, who, cmd, text], i) => {
           const e = ev(name === "Prepare" ? "deposit" : name);

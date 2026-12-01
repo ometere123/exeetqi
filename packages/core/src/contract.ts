@@ -96,6 +96,7 @@ export const ReportSchema = z.object({
 
   // A dimension's verdict must agree with its own checks.
   for (const [k, d] of Object.entries(r.dimensions)) {
+    const seen = new Set<string>(); for (const ch of d.checks) { if (seen.has(ch.id)) bad(`${k} has two checks with the same id "${ch.id}"`); seen.add(ch.id); }
     const failed = d.checks.filter((c) => c.state === "fail").length;
     const skipped = d.checks.filter((c) => c.state === "skipped").length;
     if (d.state === "FAIL" && failed === 0) bad(`${k} is FAIL but no check failed`);

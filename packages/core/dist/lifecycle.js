@@ -13,6 +13,13 @@ import { CaseStore, exportCase, loadRoster } from "./store.js";
 import { PINNED_FIXTURE_FILES, PINNED_FIXTURE_ID } from "./pinned.js";
 import { atomicWrite, b64, jcs, randomHex, sha256Hex, unb64, utf8 } from "./util.js";
 const journalOf = (c) => new Journal(c.profile.journalDir);
+/** Operations may only rely on earlier events that are chain-verified, evidence-complete and for the connected chain. */
+function useEvents(c, store, ...ps) {
+    store.requireVerified(...ps);
+    for (const p of ps)
+        if (p && p.event.chainId !== c.chain.chainId)
+            fail("EXQ-812", `${p.event.type} is for chain ${p.event.chainId}, not the connected ${c.chain.chainId}`, EXIT.CRYPTO);
+}
 export const caseStore = (c, caseId) => {
     if (!/^[A-Za-z0-9._-]{1,64}$/.test(caseId))
         fail("EXQ-200", "case id must be 1-64 characters of A-Z a-z 0-9 . _ -", EXIT.VALIDATION);
@@ -63,7 +70,7 @@ export async function resumeOp(c, opId) {
         throw e;
     }
 }
-/** `baseline` builds the PDF's comparison case: a bundle that is intact but cannot run (e.g. a missing config file). It is never the pinned fixture, its smoke record says so, and the trustee test must FAIL it. */
+/** `baseline` builds the PDF's comparison case: the pinned fixture with at least one required file removed. It is never the pinned fixture, its smoke record says so, and the trustee rejects it at the pinned-fixture validation, before any execution. */
 export async function prepare(c, fixtureDir, o = {}) {
     const { bytes, contentDigest } = bundleFromDir(fixtureDir, o.baseline ? "meridian-billing-baseline" : PINNED_FIXTURE_ID);
     const { files } = parseBundle(bytes);
@@ -185,7 +192,7 @@ export async function trusteeTest(c, caseId, depositRef) {
     if (!dep || dep.event.type !== "DEPOSIT")
         fail("EXQ-300", "no such deposit in this case (import it first)", EXIT.VALIDATION);
     const d = dep.event;
-    store.requireVerified(dep);
+    useEvents(c, store, dep);
     if (d.recipientAddress !== c.acct.address)
         fail("EXQ-300", "this deposit is not addressed to your profile", EXIT.AUTH);
     const head = store.head();
@@ -249,14 +256,14 @@ export async function request(c, caseId, reason, depositRef) {
     if (!dep)
         fail("EXQ-500", "no such deposit (import first)", EXIT.VALIDATION);
     const depositId = dep.event.depositId;
-    store.requireVerified(dep);
+    useEvents(c, store, dep);
     const already = store.latest("REQUEST", (p) => p.event.depositId === depositId);
     if (already)
         return { proof: already, duplicate: true };
     const pass = store.latest("TEST", (p) => p.event.depositId === depositId && p.event.result === "PASS");
     if (!pass)
         fail("EXQ-501", "no PASS test for this deposit; no PASS means no request", EXIT.AUTH);
-    store.requireVerified(pass);
+    useEvents(c, store, pass);
     const head = store.head();
     if (eventHash(head.event) !== eventHash(pass.event))
         fail("EXQ-501", "latest event is not the PASS test", EXIT.AUTH);
@@ -278,7 +285,7 @@ export async function release(c, caseId, decision, requestRef) {
     if (!req || req.event.type !== "REQUEST")
         fail("EXQ-600", "no such request (import it first)", EXIT.VALIDATION);
     const r = req.event;
-    store.requireVerified(req);
+    useEvents(c, store, req);
     const existing = store.latest("RELEASE", (p) => p.event.relatedEventHash === eventHash(r));
     if (existing)
         return { proof: existing, duplicate: true };
@@ -295,7 +302,7 @@ export async function release(c, caseId, decision, requestRef) {
     if (eventHash(head.event) !== eventHash(r))
         fail("EXQ-600", "case head is past this request", EXIT.VALIDATION);
     const dep = store.latest("DEPOSIT", (p) => p.event.depositId === r.depositId);
-    store.requireVerified(dep);
+    useEvents(c, store, dep);
     const base = { chainId: c.chain.chainId, caseId, depositId: r.depositId, type: "RELEASE", actor: c.acct.address, prevEventHash: eventHash(head.event), contentDigest: dep.event.contentDigest, depositCommitment: dep.event.depositCommitment, relatedEventHash: eventHash(r), testSpecDigest: null };
     if (decision === "decline") {
         const body = newEvent({ ...base, envelopeHash: null, result: "DECLINE", checks: [], recipientAddress: null, keyFingerprint: null });
@@ -318,12 +325,15 @@ export async function release(c, caseId, decision, requestRef) {
 }
 // ---------- recover (customer) ----------
 export async function recover(c, caseId, outDir, o = {}) {
+    // The defined recovery demonstration is "restored with the original service stopped": that check may not be silently omitted.
+    if (!o.originalUrl && !o.skipOriginalCheck)
+        fail("EXQ-704", "recover needs --original-url (the original service, which must be stopped) or an explicit --no-original-check; the RECOVER event will then NOT claim the original was stopped", EXIT.VALIDATION);
     const store = caseStore(c, caseId);
     const rel = o.releaseRef ? store.find(o.releaseRef) : store.latest("RELEASE", (p) => p.event.result === "APPROVE");
     if (!rel || rel.event.type !== "RELEASE" || rel.event.result !== "APPROVE")
         fail("EXQ-700", "no approved RELEASE in this case (import it first)", EXIT.VALIDATION);
     const re = rel.event;
-    store.requireVerified(rel);
+    useEvents(c, store, rel);
     if (re.recipientAddress !== c.acct.address)
         fail("EXQ-701", "NOT_A_RECIPIENT: this release is not addressed to your profile", EXIT.CRYPTO);
     const head = store.head();
@@ -336,7 +346,7 @@ export async function recover(c, caseId, outDir, o = {}) {
     if (!env || sha256Hex(env) !== re.envelopeHash)
         fail("EXQ-401", "release envelope missing or its hash differs from the RELEASE event", EXIT.CRYPTO);
     const dep = store.latest("DEPOSIT", (p) => p.event.depositId === re.depositId);
-    store.requireVerified(dep);
+    useEvents(c, store, dep);
     const ctx = releaseContextOf(dep.event.depositCommitment, re.relatedEventHash, c.acct.address, caseId);
     const { bundleBytes, salt } = openPayload(c, env, PURPOSE_RELEASE, ctx);
     const checks = [{ id: "decrypt", passed: true }];

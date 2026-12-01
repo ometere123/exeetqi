@@ -2,6 +2,7 @@
   "external": [],
   "axe": {
     "/": [],
+    "/guide/": [],
     "/lifecycle/": [],
     "/evidence/": [],
     "/reproduce/": [],
@@ -14,6 +15,11 @@
     "/@768": 0,
     "/@390": 0,
     "/@360": 0,
+    "/guide/@1440": 0,
+    "/guide/@1024": 0,
+    "/guide/@768": 0,
+    "/guide/@390": 0,
+    "/guide/@360": 0,
     "/lifecycle/@1440": 0,
     "/lifecycle/@1024": 0,
     "/lifecycle/@768": 0,
@@ -46,6 +52,11 @@
     "/@768": [],
     "/@390": [],
     "/@360": [],
+    "/guide/@1440": [],
+    "/guide/@1024": [],
+    "/guide/@768": [],
+    "/guide/@390": [],
+    "/guide/@360": [],
     "/lifecycle/@1440": [],
     "/lifecycle/@1024": [],
     "/lifecycle/@768": [],
@@ -76,62 +87,72 @@
     "/": [
       "A:Skip to content|solid 3px",
       "A:Exeetqi|solid 3px",
-      "A:01Overview|solid 3px",
-      "A:02Lifecycle|solid 3px",
-      "A:03Evidence|solid 3px",
-      "A:04Reproduce|solid 3px",
-      "A:05Downloads|solid 3px",
-      "A:06Limits|solid 3px"
+      "A:02Guide|solid 3px",
+      "A:03Lifecycle|solid 3px",
+      "A:04Evidence|solid 3px",
+      "A:05Reproduce|solid 3px",
+      "A:06Downloads|solid 3px",
+      "A:07Limits|solid 3px"
+    ],
+    "/guide/": [
+      "A:Skip to content|solid 3px",
+      "A:Exeetqi|solid 3px",
+      "A:02Guide|solid 3px",
+      "A:03Lifecycle|solid 3px",
+      "A:04Evidence|solid 3px",
+      "A:05Reproduce|solid 3px",
+      "A:06Downloads|solid 3px",
+      "A:07Limits|solid 3px"
     ],
     "/lifecycle/": [
       "A:Skip to content|solid 3px",
       "A:Exeetqi|solid 3px",
-      "A:01Overview|solid 3px",
-      "A:02Lifecycle|solid 3px",
-      "A:03Evidence|solid 3px",
-      "A:04Reproduce|solid 3px",
-      "A:05Downloads|solid 3px",
-      "A:06Limits|solid 3px"
+      "A:02Guide|solid 3px",
+      "A:03Lifecycle|solid 3px",
+      "A:04Evidence|solid 3px",
+      "A:05Reproduce|solid 3px",
+      "A:06Downloads|solid 3px",
+      "A:07Limits|solid 3px"
     ],
     "/evidence/": [
       "A:Skip to content|solid 3px",
       "A:Exeetqi|solid 3px",
-      "A:01Overview|solid 3px",
-      "A:02Lifecycle|solid 3px",
-      "A:03Evidence|solid 3px",
-      "A:04Reproduce|solid 3px",
-      "A:05Downloads|solid 3px",
-      "A:06Limits|solid 3px"
+      "A:02Guide|solid 3px",
+      "A:03Lifecycle|solid 3px",
+      "A:04Evidence|solid 3px",
+      "A:05Reproduce|solid 3px",
+      "A:06Downloads|solid 3px",
+      "A:07Limits|solid 3px"
     ],
     "/reproduce/": [
       "A:Skip to content|solid 3px",
       "A:Exeetqi|solid 3px",
-      "A:01Overview|solid 3px",
-      "A:02Lifecycle|solid 3px",
-      "A:03Evidence|solid 3px",
-      "A:04Reproduce|solid 3px",
-      "A:05Downloads|solid 3px",
-      "A:06Limits|solid 3px"
+      "A:02Guide|solid 3px",
+      "A:03Lifecycle|solid 3px",
+      "A:04Evidence|solid 3px",
+      "A:05Reproduce|solid 3px",
+      "A:06Downloads|solid 3px",
+      "A:07Limits|solid 3px"
     ],
     "/downloads/": [
       "A:Skip to content|solid 3px",
       "A:Exeetqi|solid 3px",
-      "A:01Overview|solid 3px",
-      "A:02Lifecycle|solid 3px",
-      "A:03Evidence|solid 3px",
-      "A:04Reproduce|solid 3px",
-      "A:05Downloads|solid 3px",
-      "A:06Limits|solid 3px"
+      "A:02Guide|solid 3px",
+      "A:03Lifecycle|solid 3px",
+      "A:04Evidence|solid 3px",
+      "A:05Reproduce|solid 3px",
+      "A:06Downloads|solid 3px",
+      "A:07Limits|solid 3px"
     ],
     "/limits/": [
       "A:Skip to content|solid 3px",
       "A:Exeetqi|solid 3px",
-      "A:01Overview|solid 3px",
-      "A:02Lifecycle|solid 3px",
-      "A:03Evidence|solid 3px",
-      "A:04Reproduce|solid 3px",
-      "A:05Downloads|solid 3px",
-      "A:06Limits|solid 3px"
+      "A:02Guide|solid 3px",
+      "A:03Lifecycle|solid 3px",
+      "A:04Evidence|solid 3px",
+      "A:05Reproduce|solid 3px",
+      "A:06Downloads|solid 3px",
+      "A:07Limits|solid 3px"
     ]
   },
   "consoleErrors": [],
@@ -150,7 +171,11 @@
     "tabs": {
       "count": 2,
       "arrowSwitches": true,
-      "baselineHasFail": true
+      "baselineHasFail": true,
+      "seats": true,
+      "seatArrow": true,
+      "demoBanner": true,
+      "liveSeparated": true
     }
   }
 }

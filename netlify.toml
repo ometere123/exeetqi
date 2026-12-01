@@ -26,3 +26,15 @@
   for = "/fonts/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/evidence/proof.html.download"
+  [headers.values]
+    Content-Type = "application/octet-stream"
+    Content-Disposition = 'attachment; filename="proof.html"'
+
+[[headers]]
+  for = "/evidence/baseline-proof.html.download"
+  [headers.values]
+    Content-Type = "application/octet-stream"
+    Content-Disposition = 'attachment; filename="baseline-proof.html"'

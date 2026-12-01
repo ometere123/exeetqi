@@ -18,7 +18,7 @@ const server = createServer((req, res) => {
   res.writeHead(200, { "content-type": types[path.extname(f)] ?? "application/octet-stream" }); res.end(readFileSync(f));
 }).listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
-const routes = ["/", "/lifecycle/", "/evidence/", "/reproduce/", "/downloads/", "/limits/"];
+const routes = ["/", "/guide/", "/lifecycle/", "/evidence/", "/reproduce/", "/downloads/", "/limits/"];
 const widths = [1440, 1024, 768, 390, 360];
 const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH, args: ["--no-sandbox"] } : {});
 const R = { external: [], axe: {}, overflow: {}, small: {}, tab: {}, consoleErrors: [] };
@@ -71,6 +71,14 @@ const behave = { menu: {}, tabs: {} };
   behave.tabs.arrowSwitches = (await tabs.nth(1).getAttribute("aria-selected")) === "true";
   behave.tabs.baselineHasFail = (await p2.locator("[role=tabpanel][data-state=active]").innerText()).includes("FAIL");
   await c2.close();
+  const c3 = await browser.newContext({ viewport: { width: 1440, height: 900 } }); const p3 = await c3.newPage();
+  await p3.goto(base + "/guide/"); await p3.waitForLoadState("networkidle");
+  const seats = p3.getByRole("tab"); behave.tabs.seats = (await seats.count()) === 4;
+  await seats.first().focus(); await p3.keyboard.press("ArrowRight"); await p3.waitForTimeout(200);
+  behave.tabs.seatArrow = (await seats.nth(1).getAttribute("aria-selected")) === "true";
+  behave.tabs.demoBanner = await p3.getByText("Nothing on this site sends a transaction").first().isVisible();
+  behave.tabs.liveSeparated = (await p3.locator("[role=tabpanel][data-state=active]").innerText()).toLowerCase().includes("doing it live");
+  await c3.close();
 }
 R.behaviour = behave;
 const behaveBad = [...Object.entries(behave.menu), ...Object.entries(behave.tabs)].filter(([k, v]) => v === false);

@@ -13,3 +13,7 @@
 | SEC-09 | Metadata exposure | Public by design: addresses, timing, sizes, hashes | Disclosed |
 | SEC-10 | Key loss | Back up the mnemonic; lost trustee key blocks opening the original | Accepted |
 | SEC-11 | Report page overstates | Page displays CLI results only; offline = UNVERIFIED; shared contract rejects contradictions; explorer links restricted to https on approved hosts | Low |
+| SEC-12 | Malformed attestation or request evidence authorizes an operation | One shared evidence rule (check vector, test spec, request fields, unique check ids) enforced by the verifier, by import, and before any operation relies on an earlier event | Low |
+| SEC-13 | Two processes drive one transaction operation | Per-operation lock and a journal mutex; resume looks up the stored hash first | Low |
+| SEC-14 | Overclaiming what the chain proves | The chain anchors authenticated statements and their timing; it does not prove physical execution or organizational independence; published reports say so | Disclosed |
+| SEC-15 | Deterministic digest as a confirmation test | The content digest is published; anyone holding or guessing the exact bytes can confirm a match (no content is revealed) | Disclosed |

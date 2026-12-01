@@ -11,7 +11,7 @@ export class MockChain implements Chain {
   accounts = new Map<string, { n: bigint; seq: bigint }>();
   pq = new Map<string, Uint8Array>(); kem = new Map<string, Uint8Array>();
   txs = new Map<string, TxInfo>(); height = 1000; reachable = true;
-  broadcasts = 0; dropAfterStore = false; dropBeforeStore = false; failNextConfirm = false; _hidden = false; pendingSeq: string[] = [];
+  omitHybrid = false; broadcasts = 0; dropAfterStore = false; dropBeforeStore = false; failNextConfirm = false; _hidden = false; pendingSeq: string[] = [];
   get hideTxs() { return this._hidden; }
   set hideTxs(v: boolean) { this._hidden = v; if (!v) { for (const a of this.pendingSeq) this.accounts.get(a)!.seq += 1n; this.pendingSeq = []; } }
   refuse: { code: number; log: string } | null = null;
@@ -29,7 +29,7 @@ export class MockChain implements Chain {
     const raw = TxRaw.decode(bytes); const body = TxBody.decode(raw.bodyBytes);
     const from = MsgSend.decode(body.messages[0]!.value).fromAddress;
     if (this._hidden) this.pendingSeq.push(from); else this.accounts.get(from)!.seq += 1n;
-    this.txs.set(txhash, { txHash: txhash, code: 0, height: ++this.height, timestamp: new Date(1_800_000_000_000 + this.height * 1000).toISOString(), memo: body.memo, signers: [from], senders: [from], events: [{ type: "pqc_hybrid_verify", attributes: [{ key: "address", value: from }, { key: "status", value: "verified" }] }], rawLog: "" });
+    this.txs.set(txhash, { txHash: txhash, code: 0, height: ++this.height, timestamp: new Date(1_800_000_000_000 + this.height * 1000).toISOString(), memo: body.memo, signers: [from], senders: [from], events: this.omitHybrid ? [] : [{ type: "pqc_hybrid_verify", attributes: [{ key: "address", value: from }, { key: "status", value: "verified" }] }], rawLog: "" });
     if (this.dropAfterStore) { this.dropAfterStore = false; throw new Error("connection reset after send"); }
     return { txhash, code: 0, codespace: "", log: "" };
   }

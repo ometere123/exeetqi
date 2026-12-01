@@ -8,7 +8,8 @@ import { signHybrid } from "@qorechain/qoresign";
 import { isSignBytesRefusal } from "@qorechain/qoresign/network";
 import { createHash } from "node:crypto";
 import { EXIT, fail } from "./errors.js";
-import { UNRESOLVED, withLock } from "./journal.js";
+import { UNRESOLVED, withLock, withOpLock } from "./journal.js";
+import { txProblems } from "./anchor-check.js";
 import { fromHex, sleep as realSleep, toHex } from "./util.js";
 export const CONFIRM_BUDGET_MS = 90_000;
 export const BACKOFF_MS = [2000, 4000, 8000];
@@ -41,6 +42,9 @@ export function prepareOp(journal, acct, i) {
 }
 /** Drive an operation as far as it can go; safe to call again (resume). Returns the op in its latest state. */
 export async function driveOp(journal, chain, acct, opId, clock = realClock) {
+    return withOpLock(journal.dir, opId, () => driveOpLocked(journal, chain, acct, opId, clock));
+}
+async function driveOpLocked(journal, chain, acct, opId, clock) {
     let op = journal.get(opId);
     if (!op)
         return fail("EXQ-503", `unknown operation ${opId}`, EXIT.VALIDATION);
@@ -88,12 +92,10 @@ async function confirmByHash(journal, chain, op, clock, budgetMs) {
     for (;;) {
         const tx = await chain.getTx(op.txHash);
         if (tx) {
-            if (tx.code !== 0)
-                return journal.put({ ...op, state: "FAILED", note: `committed with code ${tx.code}: ${tx.rawLog}` });
-            if (tx.memo !== op.memo)
-                return journal.put({ ...op, state: "FAILED", note: `memo mismatch: ${tx.memo}` });
-            if (!tx.senders.includes(op.actor))
-                return journal.put({ ...op, state: "FAILED", note: `sender mismatch: ${tx.senders.join(",")}` });
+            // Same rules as the independent verifier (code, exact memo, sender, hybrid verification event).
+            const problems = txProblems(tx, op.eventHash, op.actor);
+            if (problems.length)
+                return journal.put({ ...op, state: "FAILED", note: `anchor transaction does not match the event: ${problems.map((x) => `${x.label} (expected ${x.expected}, actual ${x.actual})`).join("; ")}` });
             return journal.put({ ...op, state: "CONFIRMED", height: tx.height, confirmedAt: tx.timestamp, note: undefined });
         }
         if (clock.now() - start >= budgetMs)

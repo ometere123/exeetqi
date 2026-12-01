@@ -12,7 +12,7 @@ Explorer links open the QoreChain explorer's **testnet** view (`?network=testnet
 | customer | ML-DSA-87 | [`5778C377D97A…E5154C`](https://explore.qore.network/tx/5778C377D97A993C30E19611EA07BDF717EE0C6F7A46208A10A3454B7FE5154C?network=testnet) | 11097055 |
 | customer | ML-KEM-1024 | [`CC0B745F5D96…A82603`](https://explore.qore.network/tx/CC0B745F5D96879BC6B6498F2A6D7ABA2C8C9A37A4EDCDD459B9B60BFBA82603?network=testnet) | 11097057 |
 
-## Case `meridian-demo`: restored with the supplier stopped
+## Case `meridian-demo`: restored with the original service stopped
 | # | Event | Result | Transaction | Block | Block time (UTC) |
 |---|---|---|---|---|---|
 | 0 | DEPOSIT | - | [`AB9AB4AE8CE8…BF0AE0`](https://explore.qore.network/tx/AB9AB4AE8CE8E65AB99AEF5DA4FA682696678075FC31685229E731C938BF0AE0?network=testnet) | 11097068 | 2026-12-01T16:25:51Z |
@@ -21,7 +21,7 @@ Explorer links open the QoreChain explorer's **testnet** view (`?network=testnet
 | 3 | RELEASE | APPROVE | [`D45A63BD1F1F…1DBF9B`](https://explore.qore.network/tx/D45A63BD1F1F532AB30195C48334FB0F9F104279651862B8694DE029B41DBF9B?network=testnet) | 11097097 | 2026-12-01T16:26:33Z |
 | 4 | RECOVER | PASS | [`0B117F94FCE3…6051BA`](https://explore.qore.network/tx/0B117F94FCE3CB71B061E2A07C186BB8EF02473BEEDB6B63A9C5C69F866051BA?network=testnet) | 11097102 | 2026-12-01T16:26:41Z |
 
-## Case `baseline-demo`: intact bundle that cannot run (trustee FAIL)
+## Case `baseline-demo`: intact but incomplete bundle, rejected by the trustee before execution (TEST FAIL at the pinned-fixture check; the app was not launched)
 | # | Event | Result | Transaction | Block | Block time (UTC) |
 |---|---|---|---|---|---|
 | 0 | DEPOSIT | - | [`FE5E11F57900…6B2C3A`](https://explore.qore.network/tx/FE5E11F579005995C1CA24B5A5715A25BD8D097CF21662D910345B9FB86B2C3A?network=testnet) | 11097186 | 2026-12-01T16:28:43Z |

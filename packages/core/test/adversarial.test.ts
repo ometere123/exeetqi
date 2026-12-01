@@ -8,7 +8,7 @@ import { MockChain } from "./mock-chain.js";
 import { renderProofHtml } from "../../report/src/index.js";
 import { CaseStore } from "../src/store.js";
 import {
-  ExqError, Journal, Profile, caseStore, deposit, fingerprintOf, importFrom, newEvent, prepare, proofBytes, publishCard, recover, release, request, signEvent,
+  ExqError, Journal, Profile, caseStore, eventHash, deposit, fingerprintOf, importFrom, newEvent, prepare, proofBytes, publishCard, recover, release, request, signEvent,
   trusteeTest, verifyDir, withLock, parseProof, prepareOp, type Ctx, type Roster, type Proof,
 } from "../src/index.js";
 
@@ -39,7 +39,7 @@ beforeAll(async () => {
   await importFrom(caseStore(T, "adv"), join(exd, "adv"), roster, { chain }); await trusteeTest(T, "adv");
   await importFrom(caseStore(C, "adv"), join(exd, "adv"), roster, { chain }); await request(C, "adv", "audit");
   await importFrom(caseStore(T, "adv"), join(exd, "adv"), roster, { chain }); await release(T, "adv", "approve");
-  await importFrom(caseStore(C, "adv"), join(exd, "adv"), roster, { chain }); await recover(C, "adv", join(tmp, "restored"));
+  await importFrom(caseStore(C, "adv"), join(exd, "adv"), roster, { chain }); await recover(C, "adv", join(tmp, "restored"), { originalUrl: "http://127.0.0.1:1" });
   dir = join(exd, "adv");
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -68,15 +68,15 @@ describe("F2 trustee PASS must carry the complete, consistent check vector", () 
   const full = () => load(1).event.checks;
   it("omitting a required check -> D4 FAIL", async () => {
     const d = withChecks(full().filter((c) => c.id !== "pinned-fixture")); const { report } = await verifyDir({ dir: d, roster });
-    expect(report.dimensions.d4.state).toBe("FAIL"); expect(report.dimensions.d4.checks.find((c) => c.id === "check-vector")!.state).toBe("fail");
+    expect(report.dimensions.d1.state).toBe("FAIL"); expect(report.dimensions.d1.checks.find((c) => c.id === "event-1-evidence")!.state).toBe("fail"); expect(report.dimensions.d4.state).not.toBe("ATTESTED");
   });
   it("a PASS that carries a failed required check -> D4 FAIL (contradiction)", async () => {
     const d = withChecks(full().map((c) => (c.id === "health" ? { ...c, passed: false } : c))); const { report } = await verifyDir({ dir: d, roster });
-    expect(report.dimensions.d4.state).toBe("FAIL"); expect(report.dimensions.d4.checks.some((c) => c.id === "check-consistency" && c.state === "fail")).toBe(true);
+    expect(report.dimensions.d1.state).toBe("FAIL"); expect(report.dimensions.d1.checks.some((c) => /carries failed checks/.test(c.label) && c.state === "fail")).toBe(true); expect(report.dimensions.d4.state).not.toBe("ATTESTED");
   });
   it("a FAIL whose checks all passed -> D4 FAIL (contradiction)", async () => {
     const d = withChecks(full(), "FAIL"); const { report } = await verifyDir({ dir: d, roster });
-    expect(report.dimensions.d4.state).toBe("FAIL");
+    expect(report.dimensions.d1.state).toBe("FAIL"); expect(report.dimensions.d1.checks.some((c) => /names no failed check/.test(c.label))).toBe(true);
   });
 });
 
@@ -186,7 +186,7 @@ describe("F8 duplicates, unresolved journals, invalid transitions, interruptions
     const before = chain.broadcasts;
     expect((await request(C, "adv", "audit")).duplicate).toBe(true);
     expect((await release(T, "adv", "approve")).duplicate).toBe(true);
-    expect((await recover(C, "adv", join(tmp, "again"))).duplicate).toBe(true);
+    expect((await recover(C, "adv", join(tmp, "again"), { originalUrl: "http://127.0.0.1:1" })).duplicate).toBe(true);
     expect((await trusteeTest(T, "adv")).duplicate).toBe(true);
     expect(chain.broadcasts).toBe(before);
   });
@@ -220,6 +220,101 @@ describe("F9 public report generation, input handling, filesystem and secrets", 
   it("profiles refuse to live inside a git work tree", () => {
     const repo = join(tmp, "repo"); mkdirSync(join(repo, ".git"), { recursive: true });
     expect(() => new Profile(join(repo, "keys"), "vendor")).toThrow(/EXQ-100/);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+describe("R2 final precision review", () => {
+  const trunc = (name: string, keep: number) => { const d = copyCase(name); for (const f of files(d).slice(keep)) rmSync(join(d, f)); return d; };
+  const memoOf = (h: string) => "exq1:" + h;
+  /** Give a forged event a genuine-looking, VALID anchor on the mock chain so only the evidence rules can stop it. */
+  function fakeAnchor(d: string, i: number) {
+    const p = load(i, d); const h = eventHashOf(p); const tx = (h.slice(0, 32) + h.slice(0, 32)).toUpperCase();
+    chain.txs.set(tx, { txHash: tx, code: 0, height: p.anchor!.height, timestamp: p.anchor!.confirmedAt, memo: memoOf(h), signers: [p.event.actor], senders: [p.event.actor], events: [{ type: "pqc_hybrid_verify", attributes: [{ key: "address", value: p.event.actor }, { key: "status", value: "verified" }] }], rawLog: "" } as any);
+    p.anchor = { ...p.anchor!, txHash: tx }; save(i, p, d);
+  }
+  const eventHashOf = (p: Proof) => eventHash(p.event);
+
+  it("customer RECOVER PASS with an incomplete check vector or the wrong test spec -> D1 FAIL", async () => {
+    const d1 = copyCase("r2a"); resign(4, C, C, { checks: load(4).event.checks.filter((c) => c.id !== "restored-files") }, d1);
+    const r1 = await verifyDir({ dir: d1, roster }); expect(r1.report.dimensions.d1.state).toBe("FAIL");
+    expect(r1.report.dimensions.d1.checks.some((c) => /RECOVER PASS lacks required checks/.test(c.label))).toBe(true);
+    const d2 = copyCase("r2b"); resign(4, C, C, { testSpecDigest: "e".repeat(64) }, d2);
+    const r2 = await verifyDir({ dir: d2, roster }); expect(r2.report.dimensions.d1.checks.some((c) => /pinned test-spec digest/.test(c.label) && c.state === "fail")).toBe(true);
+  });
+  it("the original-service-stopped check is required by the CLI, and its absence is never silently claimed", async () => {
+    expect(await code(() => recover(C, "adv", join(tmp, "x-noorig")))).toBe("EXQ-704");
+    const full = await verifyDir({ dir, roster }); expect(full.report.limits.some((l) => /customer's own signed statement/.test(l))).toBe(true);
+    const d = copyCase("r2c"); resign(4, C, C, { checks: load(4).event.checks.filter((c) => c.id !== "original-service-stopped") }, d);
+    const r = await verifyDir({ dir: d, roster }); expect(r.report.limits.some((l) => /does not record that the original service was stopped/.test(l))).toBe(true);
+    expect(r.report.limits.some((l) => /customer's own signed statement/.test(l))).toBe(false);
+  });
+  it("recovery evidence is kept separate from public-fixture reproduction (D5 is its own operation)", async () => {
+    const off = await verifyDir({ dir, roster }); expect(off.report.dimensions.d5.state).toBe("NOT RUN");
+    const on = await verifyDir({ dir, roster, reproduceFixtureDir: FIXTURE }); expect(on.report.dimensions.d5.state).toBe("REPRODUCED");
+    expect(on.report.events.find((e) => e.type === "RECOVER")!.result).toBe("PASS");
+  });
+  it("two checks with the same identifier are contradictory: rejected by the verifier, by import, and by the report contract", async () => {
+    const d = copyCase("r2d"); const ck = load(1).event.checks; resign(1, T, T, { checks: [...ck, { id: "health", passed: false }] }, d);
+    const r = await verifyDir({ dir: d, roster }); expect(r.report.dimensions.d1.checks.some((c) => /duplicate check identifier/.test(c.label))).toBe(true);
+    const { parseReport } = await import("../src/index.js");
+    const rep: any = structuredClone((await verifyDir({ dir, roster })).report); rep.dimensions.d1.checks.push({ ...rep.dimensions.d1.checks[0] });
+    expect(() => parseReport(rep)).toThrow(/same id/);
+  });
+  it("REQUEST evidence must be complete: missing signed text, wrong deposit, wrong PASS, bad nonce", async () => {
+    const q = load(2); const t = q.request!.text;
+    const cases: [string, (p: Proof) => void, RegExp][] = [
+      ["missing", (p) => { delete (p as any).request; }, /request-missing|lacks its signed request/],
+      ["deposit", (p) => { p.request!.text = t.replace(/deposit [0-9a-f]{64}/, "deposit " + "a".repeat(64)); }, /different deposit|commit to its request/],
+      ["pass", (p) => { p.request!.text = t.replace(/pass sha256:[0-9a-f]{64}/, "pass sha256:" + "b".repeat(64)); }, /different PASS|commit to its request/],
+      ["nonce", (p) => { p.request!.text = t.replace(/nonce [0-9a-f]{32}/, "nonce zz"); }, /malformed|commit to its request/],
+    ];
+    for (const [name, mutate, re] of cases) {
+      const d = copyCase("r2e-" + name); const p = load(2, d); mutate(p); save(2, p, d);
+      const r = await verifyDir({ dir: d, roster }); expect(r.report.dimensions.d1.state, name).toBe("FAIL");
+      expect(JSON.stringify(r.report.dimensions.d1.checks.filter((c) => c.state === "fail")), name).toMatch(re);
+    }
+  });
+  it("a malformed trustee PASS with a VALID anchor cannot be imported, and cannot authorize request or release", async () => {
+    const d = trunc("r2f", 2); resign(1, T, T, { checks: load(1, d).event.checks.filter((c) => c.id !== "health") }, d); fakeAnchor(d, 1);
+    expect(await code(() => importFrom(new CaseStore(join(tmp, "r2f-store")), d, roster, { chain }))).toBe("EXQ-811");
+    // Even if it were already in a store (planted), operations refuse to rely on it.
+    const planted = new CaseStore(join(tmp, "r2f-planted")); await importFrom(planted, trunc("r2f-ok", 1), roster, { chain });
+    const bad = load(1, d); planted.add(bad); planted.markVerified(eventHash(bad.event), { height: bad.anchor!.height, at: new Date().toISOString() });
+    expect(() => planted.requireVerified(bad)).toThrow(/EXQ-811/);
+  });
+  it("explicit chain verification cannot end in general success while evidence is unverified (exit 5)", async () => {
+    const saved = chain.pq.get(T.acct.address)!; chain.pq.set(T.acct.address, X.acct.pq.publicKey);
+    try { const r = await verifyDir({ dir, roster, chain }); expect(r.report.dimensions.d2.state).toBe("UNVERIFIED"); expect(r.exitCode).toBe(5); }
+    finally { chain.pq.set(T.acct.address, saved); }
+    const nod = copyCase("r2g"); const p = load(4, nod); delete (p as any).anchor; save(4, p, nod);
+    const r2 = await verifyDir({ dir: nod, roster, chain }); expect(r2.report.dimensions.d3.state).toBe("UNVERIFIED"); expect(r2.exitCode).toBe(5);
+    const r3 = await verifyDir({ dir: trunc("r2h", 0), roster, chain, reproduceFixtureDir: FIXTURE }); expect(r3.exitCode).toBe(5);   // requested reproduction could not run
+    expect((await verifyDir({ dir, roster, chain, reproduceFixtureDir: FIXTURE })).exitCode).toBe(0);
+  });
+  it("the journal applies the same hybrid-verification rule as the verifier", async () => {
+    const v2 = mk(join(tmp, "h6"), "vendor"); const ch = new MockChain(); ch.register(v2.acct); ch.register(T.acct); v2.chain = ch; v2.roster = roster; v2.exchange = join(tmp, "ex6");
+    publishCard(T, signRecipientCard({ chainId: ch.chainId, address: T.acct.address, keys: T.acct.sealKeys(), classicalKey: T.acct.classical, pqKey: T.acct.pq })); void publishCard;
+    const tc = { ...T, chain: ch, exchange: v2.exchange } as Ctx; publishCard(tc, signRecipientCard({ chainId: ch.chainId, address: T.acct.address, keys: T.acct.sealKeys(), classicalKey: T.acct.classical, pqKey: T.acct.pq }));
+    const p = await prepare(v2, FIXTURE); ch.omitHybrid = true;
+    expect(await code(() => deposit(v2, { bundlePath: p.bundlePath, caseId: "hy", trustee: T.acct.address, confirmed: true }))).toBe("EXQ-504");
+  });
+  it("two processes cannot drive the same operation: a held lock stops resume, and concurrent drives send once", async () => {
+    const { driveOp } = await import("../src/index.js");
+    const v2 = mk(join(tmp, "h7"), "vendor"); const ch = new MockChain(); ch.register(v2.acct); v2.chain = ch;
+    const j = new Journal(v2.profile.journalDir); const now = new Date().toISOString(); const opId = "00000000-0000-4000-8000-0000000000aa"; const h = "c".repeat(64);
+    j.put({ opId, caseId: "lk", type: "DEPOSIT", eventHash: h, memo: memoOf(h), actor: v2.acct.address, state: "PREPARED", createdAt: now, updatedAt: now });
+    writeFileSync(join(v2.profile.journalDir, `${opId}.oplock`), "other-process");
+    await expect(driveOp(j, ch, v2.acct, opId)).rejects.toThrow(/EXQ-505/);
+    rmSync(join(v2.profile.journalDir, `${opId}.oplock`));
+    const res = await Promise.allSettled([driveOp(j, ch, v2.acct, opId), driveOp(j, ch, v2.acct, opId)]);
+    expect(res.filter((r) => r.status === "fulfilled")).toHaveLength(1); expect(ch.broadcasts).toBe(1);
+  });
+  it("chain and roster consistency is enforced: foreign-chain events, mismatched roster chain", async () => {
+    const d = copyCase("r2i"); resign(1, T, T, { chainId: "some-other-chain" }, d);
+    const r = await verifyDir({ dir: d, roster: { ...roster, chainId: "qorechain-diana" } }); expect(r.report.dimensions.d1.checks.find((c) => c.id === "chain-id")!.state).toBe("fail");
+    expect(await code(() => verifyDir({ dir, roster: { ...roster, chainId: "not-this-chain" }, chain }))).toBe("EXQ-812");
+    expect(await code(() => importFrom(new CaseStore(join(tmp, "r2i-store")), dir, { ...roster, chainId: "not-this-chain" }, { chain }))).toBe("EXQ-812");
   });
 });
 void existsSync;

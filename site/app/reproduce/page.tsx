@@ -3,12 +3,12 @@ import { PageTitle } from "@/components/page-title";
 import { loadReport } from "@/lib/evidence";
 import { REPO } from "@/lib/site";
 export const metadata: Metadata = { title: "Reproduce" };
-const Code = ({ children }: { children: string }) => <pre className="mono overflow-x-auto border-2 border-ink bg-sheet p-4 text-[13px] leading-relaxed"><code>{children}</code></pre>;
+const Code = ({ children }: { children: string }) => <pre tabIndex={0} aria-label="Command (scrollable)" className="mono overflow-x-auto border-2 border-ink bg-sheet p-4 text-[13px] leading-relaxed"><code>{children}</code></pre>;
 export default function Reproduce() {
   const r = loadReport();
   return (
     <>
-      <PageTitle folio="04 / 06" lede="Verification needs only the published case folder and the pinned roster. You do not have to trust this website, and you never need the participant wallets.">Verify it yourself.</PageTitle>
+      <PageTitle folio="05 / 07" lede="Verification needs only the published case folder and the pinned roster. You do not have to trust this website, and you never need the participant wallets.">Verify it yourself.</PageTitle>
       <ol className="py-12">
         {[
           ["Get the code and the evidence", `git clone ${REPO}.git && cd exeetqi\nnpm ci && npm run build`, "Node 22. The published bundle is in evidence/" + r.caseId + "/; the pinned roster is config/demo-roster.json."],

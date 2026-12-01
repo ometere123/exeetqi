@@ -1,6 +1,7 @@
 // Persistent operation journal. Written BEFORE broadcast; atomic renames; never lets a second signature happen while one is unresolved.
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, unlinkSync, writeSync } from "node:fs";
 import { join } from "node:path";
+import { ExqError } from "./errors.js";
 import { atomicWrite } from "./util.js";
 export const UNRESOLVED = ["PREPARED", "SIGNED", "BROADCAST", "UNKNOWN"];
 /** Cross-process mutex around "check unresolved, then record PREPARED" so two commands cannot both pass the check. */
@@ -29,6 +30,42 @@ export function withLock(dir, fn) {
     }
     try {
         return fn();
+    }
+    finally {
+        try {
+            unlinkSync(lock);
+        }
+        catch { /* ignore */ }
+    }
+}
+/** Per-operation lock for the network phase (sign, broadcast, confirm, resume): two processes can never drive the same operation. */
+export async function withOpLock(dir, opId, fn) {
+    const lock = join(dir, `${opId}.oplock`);
+    for (let attempt = 0;; attempt++) {
+        try {
+            const fd = openSync(lock, "wx", 0o600);
+            writeSync(fd, `${process.pid} ${Date.now()}`);
+            closeSync(fd);
+            break;
+        }
+        catch (e) {
+            if (e.code !== "EEXIST")
+                throw e;
+            let stale = false;
+            try {
+                stale = Date.now() - statSync(lock).mtimeMs > 300_000;
+            }
+            catch { /* raced */ }
+            if (!stale || attempt > 0)
+                throw new ExqError("EXQ-505", `operation ${opId} is being driven by another process (or a crashed one: remove ${opId}.oplock after 5 minutes)`, 5);
+            try {
+                unlinkSync(lock);
+            }
+            catch { /* raced */ }
+        }
+    }
+    try {
+        return await fn();
     }
     finally {
         try {
