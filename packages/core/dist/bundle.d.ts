@@ -10,69 +10,13 @@ export declare const BundleSchema: z.ZodObject<{
             path: z.ZodString;
             size: z.ZodNumber;
             sha256: z.ZodString;
-        }, "strict", z.ZodTypeAny, {
-            sha256: string;
-            path: string;
-            size: number;
-        }, {
-            sha256: string;
-            path: string;
-            size: number;
-        }>, "many">;
-    }, "strict", z.ZodTypeAny, {
-        fixtureId: string;
-        files: {
-            sha256: string;
-            path: string;
-            size: number;
-        }[];
-    }, {
-        fixtureId: string;
-        files: {
-            sha256: string;
-            path: string;
-            size: number;
-        }[];
-    }>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>;
     files: z.ZodArray<z.ZodObject<{
         path: z.ZodString;
         base64: z.ZodString;
-    }, "strict", z.ZodTypeAny, {
-        base64: string;
-        path: string;
-    }, {
-        base64: string;
-        path: string;
-    }>, "many">;
-}, "strict", z.ZodTypeAny, {
-    schema: "exeetqi.bundle.v1";
-    files: {
-        base64: string;
-        path: string;
-    }[];
-    manifest: {
-        fixtureId: string;
-        files: {
-            sha256: string;
-            path: string;
-            size: number;
-        }[];
-    };
-}, {
-    schema: "exeetqi.bundle.v1";
-    files: {
-        base64: string;
-        path: string;
-    }[];
-    manifest: {
-        fixtureId: string;
-        files: {
-            sha256: string;
-            path: string;
-            size: number;
-        }[];
-    };
-}>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
 export type Bundle = z.infer<typeof BundleSchema>;
 export declare function validateRelPath(p: string): void;
 /** Read a directory into a canonical bundle. Regular files only; symlinks, bad paths, duplicates and size overflow are refused. */
@@ -87,18 +31,18 @@ export declare function bundleFromFiles(files: {
 }[], fixtureId: string): {
     bundle: {
         schema: "exeetqi.bundle.v1";
-        files: {
-            base64: string;
-            path: string;
-        }[];
         manifest: {
             fixtureId: string;
             files: {
-                sha256: string;
                 path: string;
                 size: number;
+                sha256: string;
             }[];
         };
+        files: {
+            path: string;
+            base64: string;
+        }[];
     };
     bytes: Uint8Array<ArrayBufferLike>;
     contentDigest: string;

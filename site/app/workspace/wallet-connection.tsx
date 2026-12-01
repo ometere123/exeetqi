@@ -3,20 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChainStatus } from "./chain-status";
+import { WalletCheck, postWalletCheck, type NativeProvider } from "./wallet-check";
 
 const CHAIN_ID = "qorechain-diana";
-type NativeProvider = {
-  enable(chainId: string): Promise<void>;
-  getKey(chainId: string): Promise<{ bech32Address: string }>;
-  signArbitrary?: unknown;
-};
 
 type Connection =
   | { status: "idle" | "connecting"; notice: string }
-  | { status: "connected"; address: string; hybridSigning: boolean };
+  | { status: "connected"; address: string; hybridSigning: boolean; wallet: NativeProvider };
 
 function provider() {
   return (window as Window & { qorex?: { native?: NativeProvider } }).qorex?.native;
+}
+
+function endLocalSession() {
+  if (location.hostname === "127.0.0.1") void postWalletCheck("end-session", {}).catch(() => {});
 }
 
 export function WalletConnection() {
@@ -26,6 +26,7 @@ export function WalletConnection() {
   useEffect(() => {
     function invalidate() {
       flow.current++;
+      endLocalSession();
       setConnection({
         status: "idle",
         notice: "QoreX changed account or network. Connect again to confirm your address.",
@@ -59,6 +60,7 @@ export function WalletConnection() {
         setConnection({
           status: "connected",
           address: bech32Address,
+          wallet,
           hybridSigning: typeof wallet.signArbitrary === "function",
         });
       }
@@ -76,6 +78,7 @@ export function WalletConnection() {
 
   function disconnect() {
     flow.current++;
+    endLocalSession();
     setConnection({ status: "idle", notice: "Disconnected here. To revoke site approval, use Connected sites in QoreX." });
   }
 
@@ -99,6 +102,7 @@ export function WalletConnection() {
         )}
       </div>
       {connection.status === "connected" && <ChainStatus key={connection.address} address={connection.address} />}
+      {connection.status === "connected" && <WalletCheck key={connection.address} wallet={connection.wallet} address={connection.address} />}
       {connection.status === "idle" ? (
         <Button variant="solid" onClick={connect}>Connect QoreX</Button>
       ) : (

@@ -36,8 +36,26 @@ The canonical v1 package variant uses `custody-only-v1` and supports 200 files a
 
 ## Release gates still open
 
-- Exercise a real QoreX extension with fresh funded users. Verify a supported path for binding their encryption keys and signing recipient cards.
-- Establish authenticated server-side roles, durable agreement metadata and encrypted storage for invitations, deposits, requests and explicit trustee releases.
+- Complete the QoreX account-switch and fresh-user checks. Verify a supported path for onboarding their encryption keys and signing recipient cards.
+- Extend the local agreement and encrypted deposit flow to invitations, signed trustee attestations, authenticated requests and explicit trustee releases. Select and test a hosted deployment for multiple users.
 - Define versioned recovery manifests and isolated restoration adapters or scoped manual attestations for custom software.
 - Confirm a testnet receiving address and fee policy before activating payments. Evaluate contracts after the native lifecycle is operational.
 - Verify the full fresh-user journey, preview the exact candidate and repeat deployment checks before promotion.
+
+## Local agreement and deposit gate
+
+After building the packages and static export, start the loopback server with `EXEETQI_WALLET_CHECK=1` and `EXEETQI_WORKSPACE_DB` set to an absolute path in a private local directory outside the Git checkout. On POSIX, use `umask 077` for new workspace files. On Windows, inherit a restrictive directory ACL. Open `http://127.0.0.1:4173/workspace/` in the QoreX Chrome profile.
+
+Sign a single-use server challenge to start a local session. Exeetqi verifies ADR-36 and ML-DSA-87 against Diana's current registry. The owner can save an application and assign distinct supplier and trustee addresses. Each participant can view metadata for the agreements listing their address. The assigned supplier can publish an encrypted QoreSeal envelope made with `seal-package` for the assigned trustee. The server checks the hybrid envelope format and the recipient hint using the trustee's current registered ML-KEM key. The trustee downloads and checks the receipt hash in the browser, then uses `open-package` to verify and decrypt locally. The recipient hint is a routing check. Decryption and integrity validation require the trustee's keys.
+
+SQLite stores the agreement metadata and ciphertext across restarts. The localhost feature leaves session tokens in memory, expires them after 30 minutes, and requires a new signature after server restart. Storage and request sizes are bounded. There is no hosted backend or automated verdict in this gate. The supplier and trustee continue to use the existing CLI companion for cryptography.
+
+### Genuine wallet evidence
+
+The Chrome QoreX extension connected the existing vendor on Diana. The workspace read 99,893,773 uqor and showed both registered keys before the transfer. It accepted a user-approved hybrid challenge and displayed the rejection of a subsequent challenge. A user-approved self-transfer of 1 uqor committed at block 11,111,124 with code 0, a hybrid verification event and a 60,000 uqor network fee. [Diana receipt](https://explore.qore.network/tx/0CA5E3EDBFF85C71A456F7B9F7EBF237AA04A9E15092AF44A5BA51118FA013FF?network=testnet)
+
+The local agreement and deposit flow was separately exercised at its HTTP boundary with real SDK signatures checked against Diana. Supplier publication, rejection of a wrong role, duplicate handling, SQLite restart, trustee-only retrieval and on-device decryption passed.
+
+QoreX reserves KEM registration and rotation for its own wallet surfaces. Existing participants with registered CLI keys can use their signed QoreSeal recipient cards without moving private material into the web app. Fresh QoreX-only recipient enrollment still needs a supported wallet flow, or an explicit, independently verifiable binding to a separately controlled companion identity. [QoreX restricted messages](https://docs.qorechain.io/qorex/dapp-integration/#messages-a-site-can-never-request) · [QoreSeal recipient cards](https://docs.qorechain.io/developer-tools/qoreseal/)
+
+The dependency audit remediation pinned Vitest 5.1.2 with Vite 6.4.6, and migrated Zod to 4.6.7. The updated harness explicitly allows 60 seconds for lifecycle setup. `npm audit` reported zero vulnerabilities after installation, and all 108 existing tests passed on Windows.

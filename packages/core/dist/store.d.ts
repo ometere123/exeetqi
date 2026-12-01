@@ -5,33 +5,15 @@ import { z } from "zod";
 export declare const RosterSchema: z.ZodObject<{
     chainId: z.ZodOptional<z.ZodString>;
     parties: z.ZodArray<z.ZodObject<{
-        role: z.ZodEnum<["vendor", "trustee", "customer"]>;
+        role: z.ZodEnum<{
+            vendor: "vendor";
+            trustee: "trustee";
+            customer: "customer";
+        }>;
         address: z.ZodString;
         fingerprint: z.ZodString;
-    }, "strict", z.ZodTypeAny, {
-        address: string;
-        role: "vendor" | "trustee" | "customer";
-        fingerprint: string;
-    }, {
-        address: string;
-        role: "vendor" | "trustee" | "customer";
-        fingerprint: string;
-    }>, "many">;
-}, "strict", z.ZodTypeAny, {
-    parties: {
-        address: string;
-        role: "vendor" | "trustee" | "customer";
-        fingerprint: string;
-    }[];
-    chainId?: string | undefined;
-}, {
-    parties: {
-        address: string;
-        role: "vendor" | "trustee" | "customer";
-        fingerprint: string;
-    }[];
-    chainId?: string | undefined;
-}>;
+    }, z.core.$strict>>;
+}, z.core.$strict>;
 export type Roster = z.infer<typeof RosterSchema>;
 export declare function loadRoster(file: string): Roster;
 export declare const ACTOR_ROLE: Record<EventType, "vendor" | "trustee" | "customer">;

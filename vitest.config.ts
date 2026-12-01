@@ -7,5 +7,5 @@ export default defineConfig({
     { find: "@exeetqi/core", replacement: r("./packages/core/src/index.ts") },
     { find: "@exeetqi/report", replacement: r("./packages/report/src/index.ts") },
   ] },
-  test: { include: ["packages/*/test/**/*.test.ts"], testTimeout: 60000 },
+  test: { include: ["packages/*/test/**/*.test.ts"], testTimeout: 60000, hookTimeout: 60000 },
 });
