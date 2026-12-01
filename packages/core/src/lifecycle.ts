@@ -53,9 +53,18 @@ export async function resumeOp(c: Ctx, opId: string): Promise<{ proof?: Proof; s
 
 // ---------- prepare ----------
 export interface Prepared { contentDigest: string; bundlePath: string; smokePath: string; smoke: { passed: boolean; checks: unknown[]; ms: number }; bytes: number }
-export async function prepare(c: Ctx, fixtureDir: string): Promise<Prepared> {
-  const { bytes, contentDigest } = bundleFromDir(fixtureDir, PINNED_FIXTURE_ID);
+/** `baseline` builds the PDF's comparison case: a bundle that is intact but cannot run (e.g. a missing config file). It is never the pinned fixture, its smoke record says so, and the trustee test must FAIL it. */
+export async function prepare(c: Ctx, fixtureDir: string, o: { baseline?: boolean } = {}): Promise<Prepared> {
+  const { bytes, contentDigest } = bundleFromDir(fixtureDir, o.baseline ? "meridian-billing-baseline" : PINNED_FIXTURE_ID);
   const { files } = parseBundle(bytes);
+  if (o.baseline) {
+    if (isPinnedFileSet(files)) fail("EXQ-207", "a baseline must differ from the pinned fixture", EXIT.VALIDATION);
+    const dir = c.profile.preparedDir; mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const bundlePath = join(dir, `${contentDigest}.bundle.json`), smokePath = join(dir, `${contentDigest}.smoke.json`);
+    atomicWrite(bundlePath, bytes, 0o600);
+    atomicWrite(smokePath, JSON.stringify({ contentDigest, passed: false, baseline: true, reason: "not the pinned fixture; cannot be smoke-tested", at: new Date().toISOString() }), 0o600);
+    return { contentDigest, bundlePath, smokePath, smoke: { passed: false, checks: [], ms: 0 }, bytes: bytes.length };
+  }
   if (!isPinnedFileSet(files)) fail("EXQ-203", "directory is not the pinned Meridian Billing fixture", EXIT.VALIDATION);
   const smoke = await runPinnedFixture(files);
   const dir = c.profile.preparedDir; mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -103,14 +112,15 @@ function openPayload(c: Ctx, envelope: Uint8Array, purpose: string, aad: string)
 }
 
 // ---------- deposit (vendor) ----------
-export async function deposit(c: Ctx, o: { bundlePath: string; caseId: string; trustee: string; confirmed: boolean; confirm?: (info: { address: string; kemFingerprint: string; pqFingerprint: string }) => Promise<boolean> }) {
+export async function deposit(c: Ctx, o: { bundlePath: string; caseId: string; trustee: string; confirmed: boolean; baseline?: boolean; confirm?: (info: { address: string; kemFingerprint: string; pqFingerprint: string }) => Promise<boolean> }) {
   const bytes = new Uint8Array(readFileSync(o.bundlePath));
   const { files, contentDigest } = parseBundle(bytes);
   const smokeF = join(c.profile.preparedDir, `${contentDigest}.smoke.json`);
   if (!existsSync(smokeF)) fail("EXQ-206", "no local smoke test recorded for this exact bundle digest (stale or missing); run prepare first", EXIT.VALIDATION);
   const smoke = JSON.parse(readFileSync(smokeF, "utf8"));
-  if (!smoke.passed || smoke.contentDigest !== contentDigest) fail("EXQ-206", "smoke test did not pass for this bundle digest", EXIT.VALIDATION);
-  if (!isPinnedFileSet(files)) fail("EXQ-203", "bundle is not the pinned fixture", EXIT.VALIDATION);
+  const baseline = o.baseline === true && smoke.baseline === true;
+  if (smoke.contentDigest !== contentDigest || (!smoke.passed && !baseline)) fail("EXQ-206", "smoke test did not pass for this bundle digest", EXIT.VALIDATION);
+  if (!baseline && !isPinnedFileSet(files)) fail("EXQ-203", "bundle is not the pinned fixture", EXIT.VALIDATION);
   const store = caseStore(c, o.caseId);
   const dup = store.latest("DEPOSIT", (p) => p.event.contentDigest === contentDigest && p.event.recipientAddress === o.trustee && store.head() !== undefined && eventHash(store.head()!.event) === eventHash(p.event));
   if (dup) return { proof: dup, duplicate: true };
@@ -128,7 +138,7 @@ export async function deposit(c: Ctx, o: { bundlePath: string; caseId: string; t
   const body = newEvent({
     chainId: c.chain.chainId, caseId: o.caseId, depositId: depositIdOf(o.caseId, commitment), type: "DEPOSIT", actor: c.acct.address,
     prevEventHash: head ? eventHash(head.event) : null, contentDigest, depositCommitment: commitment, envelopeHash, relatedEventHash: null,
-    result: null, testSpecDigest: null, checks: [{ id: "smoke-test", passed: true }], recipientAddress: o.trustee, keyFingerprint: t.kemFp,
+    result: null, testSpecDigest: null, checks: [{ id: "smoke-test", passed: !baseline }], recipientAddress: o.trustee, keyFingerprint: t.kemFp,
   });
   return { proof: await anchorAndSave(c, store, body), duplicate: false, envelopeBytes: envelope.length };
 }

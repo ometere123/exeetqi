@@ -8,7 +8,8 @@
     "build:assets": "node scripts/build-assets.mjs",
     "test": "vitest run",
     "gen": "tsx src/cli.ts",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "browser-check": "node scripts/render-checks.mjs"
   },
   "dependencies": {
     "@exeetqi/core": "*"
@@ -17,7 +18,8 @@
     "@fontsource/newsreader": "^5.0.0",
     "@fontsource/dm-mono": "^5.0.0",
     "axe-core": "^4.10.0",
-    "subset-font": "^2.3.0"
+    "subset-font": "^2.3.0",
+    "playwright": "1.63.0"
   },
   "exports": {
     ".": {

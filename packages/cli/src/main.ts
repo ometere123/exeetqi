@@ -65,13 +65,13 @@ program.command("register").description("register ML-DSA-87 then ML-KEM-1024 key
   out(`registered: ML-DSA-87 ${reg.pqRegistered ? "yes" : "NO"} (tx ${reg.pqTx ?? "already registered"}), ML-KEM-1024 ${reg.kemRegistered ? "yes" : "NO"} (tx ${reg.kemTx ?? "already registered"})`, reg);
   if (!reg.pqRegistered || !reg.kemRegistered) throw new ExqError("EXQ-102", "registration did not complete", EXIT.CHAIN);
 });
-program.command("prepare").description("build the canonical bundle from the pinned fixture and run the local smoke test").requiredOption("--fixture <dir>").action(async (o: any) => {
-  const c = await ctx("vendor"); const r = await prepare(c, resolve(o.fixture));
-  out(`bundle ${r.bytes} bytes\ncontentDigest ${r.contentDigest}\nsmoke test passed in ${r.smoke.ms} ms\nbundle: ${r.bundlePath}`, r);
+program.command("prepare").description("build the canonical bundle from the pinned fixture and run the local smoke test").requiredOption("--fixture <dir>").option("--baseline", "comparison case: an intact bundle that cannot run").action(async (o: any) => {
+  const c = await ctx("vendor"); const r = await prepare(c, resolve(o.fixture), { baseline: !!o.baseline });
+  out(`bundle ${r.bytes} bytes\ncontentDigest ${r.contentDigest}\n${r.smoke.passed ? `smoke test passed in ${r.smoke.ms} ms` : "BASELINE: intact bundle, cannot run (no smoke test possible)"}\nbundle: ${r.bundlePath}`, r);
 });
-program.command("deposit").description("seal to the registered trustee and anchor a DEPOSIT event").requiredOption("--bundle <file>").requiredOption("--case <id>").requiredOption("--trustee <addr>").action(async (o: any) => {
+program.command("deposit").description("seal to the registered trustee and anchor a DEPOSIT event").requiredOption("--bundle <file>").requiredOption("--case <id>").requiredOption("--trustee <addr>").option("--baseline", "deposit a baseline bundle (the trustee test must FAIL it)").action(async (o: any) => {
   const c = await ctx("vendor");
-  const r = await deposit(c, { bundlePath: resolve(o.bundle), caseId: o.case, trustee: o.trustee, confirmed: g().yes === true, confirm: async (i) => {
+  const r = await deposit(c, { bundlePath: resolve(o.bundle), caseId: o.case, trustee: o.trustee, confirmed: g().yes === true, baseline: !!o.baseline, confirm: async (i) => {
     err(`trustee ${i.address}\n  ML-KEM-1024 key fingerprint ${i.kemFingerprint}\n  ML-DSA-87 key fingerprint  ${i.pqFingerprint}`);
     return (await ask("Seal the package to this trustee? [y/N] ")).trim().toLowerCase() === "y";
   } });

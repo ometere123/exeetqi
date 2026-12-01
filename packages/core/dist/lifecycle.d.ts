@@ -31,7 +31,10 @@ export interface Prepared {
     };
     bytes: number;
 }
-export declare function prepare(c: Ctx, fixtureDir: string): Promise<Prepared>;
+/** `baseline` builds the PDF's comparison case: a bundle that is intact but cannot run (e.g. a missing config file). It is never the pinned fixture, its smoke record says so, and the trustee test must FAIL it. */
+export declare function prepare(c: Ctx, fixtureDir: string, o?: {
+    baseline?: boolean;
+}): Promise<Prepared>;
 export declare function publishCard(c: Ctx, card: RecipientCard): void;
 export declare const PURPOSE_DEPOSIT = "exeetqi-deposit-v1", PURPOSE_RELEASE = "exeetqi-release-v1";
 export declare function deposit(c: Ctx, o: {
@@ -39,6 +42,7 @@ export declare function deposit(c: Ctx, o: {
     caseId: string;
     trustee: string;
     confirmed: boolean;
+    baseline?: boolean;
     confirm?: (info: {
         address: string;
         kemFingerprint: string;

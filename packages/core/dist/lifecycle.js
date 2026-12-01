@@ -62,9 +62,20 @@ export async function resumeOp(c, opId) {
         throw e;
     }
 }
-export async function prepare(c, fixtureDir) {
-    const { bytes, contentDigest } = bundleFromDir(fixtureDir, PINNED_FIXTURE_ID);
+/** `baseline` builds the PDF's comparison case: a bundle that is intact but cannot run (e.g. a missing config file). It is never the pinned fixture, its smoke record says so, and the trustee test must FAIL it. */
+export async function prepare(c, fixtureDir, o = {}) {
+    const { bytes, contentDigest } = bundleFromDir(fixtureDir, o.baseline ? "meridian-billing-baseline" : PINNED_FIXTURE_ID);
     const { files } = parseBundle(bytes);
+    if (o.baseline) {
+        if (isPinnedFileSet(files))
+            fail("EXQ-207", "a baseline must differ from the pinned fixture", EXIT.VALIDATION);
+        const dir = c.profile.preparedDir;
+        mkdirSync(dir, { recursive: true, mode: 0o700 });
+        const bundlePath = join(dir, `${contentDigest}.bundle.json`), smokePath = join(dir, `${contentDigest}.smoke.json`);
+        atomicWrite(bundlePath, bytes, 0o600);
+        atomicWrite(smokePath, JSON.stringify({ contentDigest, passed: false, baseline: true, reason: "not the pinned fixture; cannot be smoke-tested", at: new Date().toISOString() }), 0o600);
+        return { contentDigest, bundlePath, smokePath, smoke: { passed: false, checks: [], ms: 0 }, bytes: bytes.length };
+    }
     if (!isPinnedFileSet(files))
         fail("EXQ-203", "directory is not the pinned Meridian Billing fixture", EXIT.VALIDATION);
     const smoke = await runPinnedFixture(files);
@@ -134,9 +145,10 @@ export async function deposit(c, o) {
     if (!existsSync(smokeF))
         fail("EXQ-206", "no local smoke test recorded for this exact bundle digest (stale or missing); run prepare first", EXIT.VALIDATION);
     const smoke = JSON.parse(readFileSync(smokeF, "utf8"));
-    if (!smoke.passed || smoke.contentDigest !== contentDigest)
+    const baseline = o.baseline === true && smoke.baseline === true;
+    if (smoke.contentDigest !== contentDigest || (!smoke.passed && !baseline))
         fail("EXQ-206", "smoke test did not pass for this bundle digest", EXIT.VALIDATION);
-    if (!isPinnedFileSet(files))
+    if (!baseline && !isPinnedFileSet(files))
         fail("EXQ-203", "bundle is not the pinned fixture", EXIT.VALIDATION);
     const store = caseStore(c, o.caseId);
     const dup = store.latest("DEPOSIT", (p) => p.event.contentDigest === contentDigest && p.event.recipientAddress === o.trustee && store.head() !== undefined && eventHash(store.head().event) === eventHash(p.event));
@@ -159,7 +171,7 @@ export async function deposit(c, o) {
     const body = newEvent({
         chainId: c.chain.chainId, caseId: o.caseId, depositId: depositIdOf(o.caseId, commitment), type: "DEPOSIT", actor: c.acct.address,
         prevEventHash: head ? eventHash(head.event) : null, contentDigest, depositCommitment: commitment, envelopeHash, relatedEventHash: null,
-        result: null, testSpecDigest: null, checks: [{ id: "smoke-test", passed: true }], recipientAddress: o.trustee, keyFingerprint: t.kemFp,
+        result: null, testSpecDigest: null, checks: [{ id: "smoke-test", passed: !baseline }], recipientAddress: o.trustee, keyFingerprint: t.kemFp,
     });
     return { proof: await anchorAndSave(c, store, body), duplicate: false, envelopeBytes: envelope.length };
 }

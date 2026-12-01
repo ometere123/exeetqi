@@ -62,8 +62,9 @@ function eventCard(r, e, i) {
     const confirmed = e.anchorState === "CONFIRMED";
     const pending = ["PREPARED", "SIGNED", "BROADCAST", "UNKNOWN"].includes(e.anchorState);
     const anchor = e.anchorState === "FAILED" ? stamp("fail", "Anchor failed")
-        : confirmed ? stamp("calc", r.verifier.chainChecked ? "Anchor confirmed (as recorded)" : "Anchor: journal says confirmed \u00B7 chain not queried")
-            : stamp("unv", e.anchorState === "UNKNOWN" ? "Anchor unknown" : `Pending · ${e.anchorState.toLowerCase()}`);
+        : confirmed && r.dimensions.d3.state === "VERIFIED" ? stamp("solid", "Anchored \u00B7 verified on chain")
+            : confirmed ? stamp("calc", r.verifier.chainChecked ? "Anchor confirmed (as recorded)" : "Anchor: recorded as confirmed \u00B7 chain not queried")
+                : stamp("unv", e.anchorState === "UNKNOWN" ? "Anchor unknown" : `Pending · ${e.anchorState.toLowerCase()}`);
     let res = "";
     if (e.result) {
         const bad = e.result === "FAIL" || e.result === "DECLINE";
@@ -84,21 +85,20 @@ function eventCard(r, e, i) {
         + `</li>`;
 }
 function digests(r) {
-    const groups = new Map();
-    const commits = [];
+    const groups = new Map(), commits = new Map();
     r.events.forEach((e, i) => {
         if (e.contentDigest)
             groups.set(e.contentDigest, [...(groups.get(e.contentDigest) ?? []), i]);
         if (e.depositCommitment)
-            commits.push({ i, e });
+            commits.set(e.depositCommitment, [...(commits.get(e.depositCommitment) ?? []), i]);
     });
-    if (!groups.size && !commits.length)
+    if (!groups.size && !commits.size)
         return '<p class="empty">No digests recorded.</p>';
     const evs = (ix) => ix.map((i) => `${i} ${r.events[i].type}`).join(", ");
+    const card = (title, label, v, ix) => `<li class="card"><h3>${title}</h3><dl><div><dt>Value</dt><dd>${hash(v, label)}</dd></div><div><dt>Named by events</dt><dd>${esc(evs(ix))}</dd></div></dl></li>`;
     return `<p class="formula">contentDigest = SHA-256(bundle bytes) \u2014 deterministic, the same fixture gives the same digest.<br>depositCommitment = SHA-256("exeetqi/deposit/v1\\0" || depositSalt || contentDigest || chainId || caseId) \u2014 salted, differs per deposit.</p>`
-        + `<ul class="cards">${[...groups].map(([d, ix]) => `<li class="card"><h3>Content digest \u00B7 deterministic</h3><dl><div><dt>Value</dt><dd>${hash(d, "content digest")}</dd></div><div><dt>Named by events</dt><dd>${esc(evs(ix))}</dd></div></dl></li>`).join("")}`
-        + commits.map(({ i, e }) => `<li class="card"><h3>Deposit commitment \u00B7 salted</h3><dl><div><dt>Value</dt><dd>${hash(e.depositCommitment, `event ${i} deposit commitment`)}</dd></div><div><dt>Recorded on</dt><dd>${esc(evs([i]))}</dd></div></dl></li>`).join("") + "</ul>"
-        + `<p class="note">Events are grouped by identical recorded string. More than one content digest means events name different packages. This grouping is not a verification; dimensions 1 and 4 hold the checks.</p>`;
+        + `<ul class="cards">${[...groups].map(([d, ix]) => card("Content digest \u00B7 deterministic", "content digest", d, ix)).join("")}${[...commits].map(([d, ix]) => card("Deposit commitment \u00B7 salted", "deposit commitment", d, ix)).join("")}</ul>`
+        + `<p class="note">Events are grouped by identical recorded string. More than one value means events name different packages or deposits. This grouping is not a verification; dimensions 1 and 4 hold the checks.</p>`;
 }
 export function renderBody(r) {
     const fixture = r.mode === "fixture";
