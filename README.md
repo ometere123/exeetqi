@@ -2,7 +2,24 @@
 
 Post-quantum software-continuity assurance. A **vendor** packs a recovery bundle and encrypts it (QoreSeal, ML-KEM-1024 + X25519 hybrid) to a registered **trustee**. The trustee independently decrypts and tests the exact deposited package and anchors a signed PASS or FAIL. If the vendor fails, the **customer** requests release; the trustee re-seals to the customer, who restores the service. Every step is a signed, salted, hash-chained event anchored on QoreChain testnet `qorechain-diana`. Anyone can verify the evidence with no keys.
 
-**Category:** QoreChain Developer Fest, Encrypted Apps. **Status:** build in progress; see `BUILD-STATUS.md` for what has genuinely been run. Nothing in this repository claims a result that has not been executed.
+**Category:** QoreChain Developer Fest, Encrypted Apps.
+**Live site:** https://exeetqi.netlify.app (static export of the evidence below) · **Standalone proof report:** https://exeetqi.netlify.app/proof.html
+**Status:** the full lifecycle has run on `qorechain-diana`; the genuine receipts are in `evidence/RECEIPTS.md`, and `BUILD-STATUS.md` lists exactly what has and has not been run.
+
+## Testnet addresses used
+| Role | Address |
+|---|---|
+| vendor | `qor1wqgqequa7nyrtwt69ask92gsxmh03x0gltensg` |
+| trustee | `qor1qys4hluc6jak435g7uw3hwfaw8qu02lwphdlya` |
+| customer | `qor156u3atc04764r378yf329ypurfwslnhylmfye0` |
+
+## Verify the published evidence (no keys needed)
+```
+npm ci && npm run build
+node packages/cli/dist/main.js verify evidence/meridian-demo                      # offline: D1 VALID, D4 ATTESTED, D2/D3 UNVERIFIED, D5 NOT RUN
+NODE_USE_ENV_PROXY=1 node packages/cli/dist/main.js verify evidence/meridian-demo --chain --reproduce   # D2/D3 VERIFIED, D5 REPRODUCED
+```
+(`NODE_USE_ENV_PROXY=1` is only needed behind an HTTP proxy that Node's built-in fetch would otherwise ignore.)
 
 ## Kits used
 | Kit | Version | Use |
@@ -49,6 +66,9 @@ D1 maths valid, D2 registered identity, D3 chain anchoring, D4 trustee-attested 
 
 ## Layout
 `packages/core` (library), `packages/cli`, `packages/report` (proof.html generator), `fixtures/meridian`, `config/demo-roster.json` (pinned roster, public addresses), `docs/`. See `ARCHITECTURE.md` and `THREAT-MODEL.md`.
+
+## Credits (libraries, kits and tools used)
+QoreChain kits: `@qorechain/qoreseal` 0.1.0, `@qorechain/qoresign` 0.2.0 (Apache-2.0). The register-and-encrypt flow follows the organizers' public workshop example (`qorechain/build-before-qday`, workshop-3/01-qoreseal), which was read for the SDK's real call shapes. Libraries: cosmjs (Apache-2.0), cosmjs-types, @scure/bip39 (MIT), canonicalize (RFC 8785, Apache-2.0), zod (MIT), commander (MIT), vitest (MIT), tsx (MIT), TypeScript (Apache-2.0), Playwright (Apache-2.0) and axe-core (MPL-2.0) for browser checks. Website: Next.js (MIT), React (MIT), Tailwind CSS (MIT), shadcn/ui button and collapsible patterns (MIT) over Radix UI (MIT), Lucide icons (ISC). Fonts embedded as subsets: Newsreader and DM Mono (SIL OFL 1.1; licences in `packages/report/assets/fonts/`).
 
 ## License
 Apache-2.0.

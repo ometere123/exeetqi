@@ -14,6 +14,12 @@ One shared contract: `packages/core/src/contract.ts` (exported as `@exeetqi/core
 - PDF 6.3 site design says system sans; proof.html uses embedded Newsreader + DM Mono (OFL) with system fallbacks.
 - Verifier vocabulary exactly as PDF 6.3 / 8. VALID/ATTESTED drawn as "computed or claimed" (ringed), VERIFIED/REPRODUCED as solid.
 
+## Real-output findings (2026-12-01)
+- Browser checks on real output caught a genuine overflow (a long chain-error URL in the limits list at 390/360 px); fixed with `overflow-wrap:anywhere`.
+- Site: a global `a{color}` rule beat Tailwind utilities (axe contrast failure on the primary button); moved into `@layer base`.
+- Derived renders (not evidence): `tampered-copy` (one event field flipped in a copy of the real bundle) and `pending-anchor-removed` (anchor deleted from the last proof). Both are real verifier output on deliberately altered copies and are labelled in filenames; the other states come from untouched real bundles.
+- 44 px target check exempts links inside running sentences (WCAG 2.5.8 inline exception); every standalone link/button is checked.
+
 ## Open
 - Real-output screenshots, offline/axe/print proof and critique: pending a live evidence run.
 - Known layout nits from earlier test-input renders: head hash wraps awkwardly in the 1024 px meta grid; Full/Copy buttons stack in narrow cards.

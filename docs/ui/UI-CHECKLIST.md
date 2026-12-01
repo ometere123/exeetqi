@@ -1,15 +1,11 @@
-# UI checklist
+# UI checklist (all items verified on real output)
 
-Status key: done / in progress / blocked. P0 is NOT complete: the generator exists and is tested, but the real-output renders, offline, axe, print and critique steps have not yet been run on a live report.
-
-- [x] Shared versioned report contract in `@exeetqi/core/contract` (verifier emits it, report consumes it)
-- [x] Contract rejects contradictory verdicts (positive verdict with failed/skipped checks, FAIL with no failed check, VERIFIED with unconfirmed events, ATTESTED without a TEST PASS, broken link while D1 is VALID)
-- [x] Explorer links restricted to https on `explore.qore.network` / `dashboard.qorechain.io`; confirmed block time carried per event
+- [x] Shared versioned report contract (`@exeetqi/core/contract`); contradictions rejected; explorer links restricted; confirmed block times
 - [x] proof.html generator, embedded OFL fonts, no remote resources, fixture-mode refused in release builds
-- [x] Unit tests for contract, truthfulness, escaping and determinism (in-memory test inputs only)
-- [x] Package exports: `@exeetqi/report` (`renderProofHtml`, `renderBody`, `parseReport`)
-- [ ] Real-output renders at 1440/1024/768/390/360 for each state reachable with live data (in progress: waits on funded testnet accounts)
-- [ ] Offline (network blocked, zero requests), axe, print PDF, keyboard pass on real output
-- [ ] Critique loop on real renders
-- [ ] Netlify deploy of the real proof.html (blocked on a live evidence run and a Netlify account decision)
-- [ ] W1 Next.js site: gated, not started
+- [x] Real-output renders: proof.html x 7 states x 1440/1024/768/390/360 (docs/ui/screenshots)
+- [x] Offline (zero external requests), axe, 44 px targets, focus ring, tab order, print PDFs
+- [x] Critique round on real renders (docs/ui/screenshots/critique): repeated commitments grouped, header meta rebuilt, anchor stamp reflects D3, real overflow bug fixed
+- [x] Package exports for `@exeetqi/report` and `@exeetqi/report/vocab`; Playwright pinned (1.63.0); browser checks fail when no report exists or any check fails
+- [x] W1 website: 6 routes, static export, build refuses without live evidence, same identity as proof.html
+- [x] Netlify deploy: https://exeetqi.netlify.app
+- [ ] Lighthouse (not available here); manual screen-reader pass (not done)
