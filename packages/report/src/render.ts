@@ -1,5 +1,5 @@
 import { TEMPLATE, CSS, JS, FONTS } from "./assets.generated.js";
-import { parseReport, type Report, type DimKey, type ReportEvent, type Check } from "./schema.js";
+import { parseReport, type Report, type DimKey, type ReportEvent, type Check } from "@exeetqi/core/contract";
 
 export interface RenderOptions { release?: boolean }
 
@@ -85,6 +85,7 @@ function eventCard(r: Report, e: ReportEvent, i: number): string {
   return `<li class="ev${pending ? " pend" : ""}${bad ? " bad" : ""}" id="ev-${i}"><header><h3>${e.type} <small>EVENT ${i}</small></h3><div class="tags">${res}${anchor}</div></header><dl>`
     + `<div><dt>Actor</dt><dd><code>${esc(addrShort(e.actor))}</code>${role ? ` · ${role}` : ' · <strong>not in pinned roster</strong>'}</dd></div>`
     + `<div><dt>Height</dt><dd>${e.height === null ? "none (not confirmed)" : e.height}</dd></div>`
+    + `<div><dt>Confirmed at</dt><dd>${e.confirmedAt ? `<time datetime="${esc(e.confirmedAt)}">${esc(e.confirmedAt)}</time> (block time)` : "not confirmed"}</dd></div>`
     + `<div><dt>Event hash</dt><dd>${hash(e.eventHash, `event ${i} hash`)}</dd></div>`
     + `<div><dt>Previous hash</dt><dd>${e.prevEventHash === null ? "none — first event" : hash(e.prevEventHash, `event ${i} previous hash`)}</dd></div>`
     + `<div><dt>Transaction hash</dt><dd>${hash(e.txHash, `event ${i} transaction hash`)}</dd></div>`

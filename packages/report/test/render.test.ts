@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { cases } from "./cases.js";
 import { createHash } from "node:crypto";
 import { renderProofHtml } from "../src/render.js";
-import { parseReport } from "../src/schema.js";
+import { parseReport } from "@exeetqi/core/contract";
 
 const fx = (n: string): any => (cases() as any)[n];
 const names = Object.keys(cases());
@@ -76,6 +76,22 @@ describe("truthfulness", () => {
     const r = fx("all-pass");
     expect(renderProofHtml(r)).toContain(`<code class="hf" aria-label="event 1 hash (full)">${r.events[1].eventHash}</code>`);
   });
+});
+
+describe("contract: contradictions and unsafe input are rejected", () => {
+  const expectBad = (mut: (r: any) => void, re: RegExp) => { const r = fx("all-pass"); mut(r); expect(() => parseReport(r)).toThrow(re); };
+  it("positive verdict with a failed check", () => expectBad((r) => { r.dimensions.d1.checks[0] = { id: "x", label: "x", state: "fail", expected: "a", actual: "b" }; }, /d1 is VALID but 1 check/));
+  it("FAIL without a failing check", () => expectBad((r) => { r.dimensions.d4.state = "FAIL"; }, /d4 is FAIL but no check failed/));
+  it("positive verdict with no checks (missing evidence)", () => expectBad((r) => { r.dimensions.d3.checks = []; }, /missing evidence/));
+  it("VERIFIED anchoring while an event is unconfirmed", () => expectBad((r) => { const e = r.events[2]; e.anchorState = "SIGNED"; e.height = null; e.confirmedAt = null; }, /d3 is VERIFIED but events\[2\] is SIGNED/));
+  it("CONFIRMED without block time", () => expectBad((r) => { r.events[0].confirmedAt = null; }, /CONFIRMED needs/));
+  it("broken chain link while d1 is VALID", () => expectBad((r) => { r.events[1].prevEventHash = "0".repeat(64); }, /does not link/));
+  it("actor outside the pinned roster while d2 VERIFIED", () => expectBad((r) => { r.roster.pop(); }, /not in the pinned roster/));
+  it("ATTESTED without a TEST PASS", () => expectBad((r) => { r.events[1].result = "FAIL"; }, /d4 is ATTESTED but no TEST/));
+  it("wrong result for event type", () => expectBad((r) => { r.events[0].result = "PASS"; }, /not valid for DEPOSIT/));
+  it.each(["http://dashboard.qorechain.io/explorer/tx/AA", "https://evil.example/tx/AA", "javascript:alert(1)", "https://dashboard.qorechain.io@evil.example/x", "https://dashboard.qorechain.io:8443/x"])("unsafe explorer url %s", (u) =>
+    expectBad((r) => { r.events[0].explorerUrl = u; }, /explorer/));
+  it("shows the confirmed block time", () => expect(renderProofHtml(fx("all-pass"))).toContain("2026-12-01T10:00:00Z"));
 });
 
 describe("build hygiene", () => {

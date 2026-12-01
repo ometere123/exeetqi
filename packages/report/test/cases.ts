@@ -14,9 +14,9 @@ function chain(spec, opts = {}) {
   spec.forEach((s, i) => {
     const eventHash = sha("event:" + i + s.type + (opts.salt || ""));
     const ok = (s.anchorState ?? "CONFIRMED") === "CONFIRMED";
-    const tx = s.anchorState && !["BROADCAST", "CONFIRMED", "UNKNOWN", "FAILED"].includes(s.anchorState) ? null : sha("tx:" + i).toUpperCase();
+    const tx = s.anchorState === "PREPARED" ? null : sha("tx:" + i).toUpperCase();
     events.push({ type: s.type, actor: A[s.by], eventHash, prevEventHash: prev, txHash: tx, height: ok ? 41800 + i * 3 : null,
-      explorerUrl: tx ? `https://explorer.invalid/tx/${tx}` : null, result: s.result ?? null,
+      confirmedAt: ok ? `2026-12-01T10:0${i}:00Z` : null, explorerUrl: tx ? `https://dashboard.qorechain.io/explorer/tx/${tx}` : null, result: s.result ?? null,
       contentDigest: s.digest === undefined ? contentDigest : s.digest, depositCommitment: s.type === "DEPOSIT" ? depositCommitment : null, anchorState: s.anchorState ?? "CONFIRMED" });
     prev = eventHash;
   });

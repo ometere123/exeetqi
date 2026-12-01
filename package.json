@@ -1,0 +1,20 @@
+{
+  "name": "exeetqi",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": ["packages/core", "packages/cli", "packages/report"],
+  "scripts": {
+    "build": "npm run build -w @exeetqi/core && npm run build -w @exeetqi/report && npm run build -w exeetqi",
+    "test": "vitest run",
+    "typecheck": "tsc -b"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  }
+}
