@@ -1,21 +1,30 @@
 import type { Metadata } from "next";
 import { Download } from "lucide-react";
-import { PageHead } from "@/components/shell";
+import { PageTitle } from "@/components/page-title";
 import { loadManifest } from "@/lib/evidence";
 import { HashValue } from "@/components/hash-value";
 export const metadata: Metadata = { title: "Downloads" };
+const GROUPS: [string, (p: string) => boolean][] = [
+  ["Reports", (p) => /^(report|baseline-report)\.json$|proof\.html$/.test(p)],
+  ["Case 02 · meridian-demo (restored)", (p) => p.startsWith("meridian-demo/")],
+  ["Case 01 · baseline-demo (cannot run)", (p) => p.startsWith("baseline-demo/")],
+  ["Recipient cards and receipts", (p) => p.startsWith("cards/") || p === "RECEIPTS.md"],
+];
 export default function Downloads() {
   const files = loadManifest().filter((f) => !f.path.endsWith("MANIFEST.json"));
+  const seen = new Set<string>();
   return (
     <>
-      <PageHead folio="05 / 06" title="The published evidence, file by file" lede="Public synthetic material only: ciphertext envelopes, signed events, recipient cards and the two reports. No archives, no keys, no plaintext." />
-      <p className="mb-6 text-sm text-ink-2">SHA-256 of each file is listed so you can check what you downloaded. <a href="/evidence/MANIFEST.json">MANIFEST.json</a></p>
-      <ul className="border-t-2 border-ink">{files.map((f) => (
-        <li key={f.path} className="grid gap-2 border-b border-hair py-3 md:grid-cols-[minmax(0,1fr)_100px_minmax(0,1.2fr)] md:items-center">
-          <a className="inline-flex min-h-11 items-center gap-2 break-all font-mono text-[13px]" href={`/evidence/${f.path}`} download><Download aria-hidden className="size-4 shrink-0" />{f.path}</a>
-          <span className="font-mono text-xs text-ink-2">{f.bytes.toLocaleString("en-US")} bytes</span>
-          <HashValue value={f.sha256} label={`${f.path} sha256`} />
-        </li>))}</ul>
+      <PageTitle folio="05 / 06" lede="Public synthetic material only: ciphertext envelopes, signed events, recipient cards and the reports. No archives, no keys, no plaintext. The SHA-256 of each file is listed so you can check what you downloaded.">The proof bundle.</PageTitle>
+      <p className="py-6 text-[15px]"><a href="/evidence/MANIFEST.json" className="label inline-flex min-h-11 min-w-11 items-center text-[11px]">MANIFEST.json</a></p>
+      {GROUPS.map(([title, test]) => { const fs = files.filter((f) => test(f.path) && !seen.has(f.path)); fs.forEach((f) => seen.add(f.path)); if (!fs.length) return null; return (
+        <section key={title} className="mb-12" aria-label={title}><h2 className="display mb-3 text-[32px]">{title}</h2>
+          <ul className="border-t-2 border-ink">{fs.map((f) => (
+            <li key={f.path} className="grid gap-2 border-b border-line py-2 md:grid-cols-[minmax(0,1fr)_110px_minmax(0,1.2fr)] md:items-center">
+              <a className="mono inline-flex min-h-11 items-center gap-2 break-all text-[12px]" href={`/evidence/${f.path}`} download><Download aria-hidden className="size-4 shrink-0" />{f.path}</a>
+              <span className="mono text-[11px] text-ink-2">{f.bytes.toLocaleString("en-US")} bytes</span>
+              <HashValue value={f.sha256} label={`${f.path} sha256`} />
+            </li>))}</ul></section>); })}
     </>
   );
 }

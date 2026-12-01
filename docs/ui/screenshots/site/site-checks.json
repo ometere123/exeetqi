@@ -75,64 +75,82 @@
   "tab": {
     "/": [
       "A:Skip to content|solid 3px",
-      "A:ExeetqiRegister |solid 3px",
-      "A:Overview|solid 3px",
-      "A:Lifecycle|solid 3px",
-      "A:Evidence|solid 3px",
-      "A:Reproduce|solid 3px",
-      "A:Downloads|solid 3px",
-      "A:Limits|solid 3px"
+      "A:Exeetqi|solid 3px",
+      "A:01Overview|solid 3px",
+      "A:02Lifecycle|solid 3px",
+      "A:03Evidence|solid 3px",
+      "A:04Reproduce|solid 3px",
+      "A:05Downloads|solid 3px",
+      "A:06Limits|solid 3px"
     ],
     "/lifecycle/": [
       "A:Skip to content|solid 3px",
-      "A:ExeetqiRegister |solid 3px",
-      "A:Overview|solid 3px",
-      "A:Lifecycle|solid 3px",
-      "A:Evidence|solid 3px",
-      "A:Reproduce|solid 3px",
-      "A:Downloads|solid 3px",
-      "A:Limits|solid 3px"
+      "A:Exeetqi|solid 3px",
+      "A:01Overview|solid 3px",
+      "A:02Lifecycle|solid 3px",
+      "A:03Evidence|solid 3px",
+      "A:04Reproduce|solid 3px",
+      "A:05Downloads|solid 3px",
+      "A:06Limits|solid 3px"
     ],
     "/evidence/": [
       "A:Skip to content|solid 3px",
-      "A:ExeetqiRegister |solid 3px",
-      "A:Overview|solid 3px",
-      "A:Lifecycle|solid 3px",
-      "A:Evidence|solid 3px",
-      "A:Reproduce|solid 3px",
-      "A:Downloads|solid 3px",
-      "A:Limits|solid 3px"
+      "A:Exeetqi|solid 3px",
+      "A:01Overview|solid 3px",
+      "A:02Lifecycle|solid 3px",
+      "A:03Evidence|solid 3px",
+      "A:04Reproduce|solid 3px",
+      "A:05Downloads|solid 3px",
+      "A:06Limits|solid 3px"
     ],
     "/reproduce/": [
       "A:Skip to content|solid 3px",
-      "A:ExeetqiRegister |solid 3px",
-      "A:Overview|solid 3px",
-      "A:Lifecycle|solid 3px",
-      "A:Evidence|solid 3px",
-      "A:Reproduce|solid 3px",
-      "A:Downloads|solid 3px",
-      "A:Limits|solid 3px"
+      "A:Exeetqi|solid 3px",
+      "A:01Overview|solid 3px",
+      "A:02Lifecycle|solid 3px",
+      "A:03Evidence|solid 3px",
+      "A:04Reproduce|solid 3px",
+      "A:05Downloads|solid 3px",
+      "A:06Limits|solid 3px"
     ],
     "/downloads/": [
       "A:Skip to content|solid 3px",
-      "A:ExeetqiRegister |solid 3px",
-      "A:Overview|solid 3px",
-      "A:Lifecycle|solid 3px",
-      "A:Evidence|solid 3px",
-      "A:Reproduce|solid 3px",
-      "A:Downloads|solid 3px",
-      "A:Limits|solid 3px"
+      "A:Exeetqi|solid 3px",
+      "A:01Overview|solid 3px",
+      "A:02Lifecycle|solid 3px",
+      "A:03Evidence|solid 3px",
+      "A:04Reproduce|solid 3px",
+      "A:05Downloads|solid 3px",
+      "A:06Limits|solid 3px"
     ],
     "/limits/": [
       "A:Skip to content|solid 3px",
-      "A:ExeetqiRegister |solid 3px",
-      "A:Overview|solid 3px",
-      "A:Lifecycle|solid 3px",
-      "A:Evidence|solid 3px",
-      "A:Reproduce|solid 3px",
-      "A:Downloads|solid 3px",
-      "A:Limits|solid 3px"
+      "A:Exeetqi|solid 3px",
+      "A:01Overview|solid 3px",
+      "A:02Lifecycle|solid 3px",
+      "A:03Evidence|solid 3px",
+      "A:04Reproduce|solid 3px",
+      "A:05Downloads|solid 3px",
+      "A:06Limits|solid 3px"
     ]
   },
-  "consoleErrors": []
+  "consoleErrors": [],
+  "behaviour": {
+    "menu": {
+      "opens": true,
+      "focusInside": true,
+      "bodyLocked": true,
+      "escapeCloses": true,
+      "focusReturned": true,
+      "navigates": true,
+      "closesAfterNav": true,
+      "scrollUnlocked": true,
+      "noHorizontalOverflow": true
+    },
+    "tabs": {
+      "count": 2,
+      "arrowSwitches": true,
+      "baselineHasFail": true
+    }
+  }
 }

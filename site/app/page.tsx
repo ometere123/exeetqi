@@ -1,48 +1,77 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { DIMS } from "@exeetqi/report/vocab";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { loadReport } from "@/lib/evidence";
-import { short } from "@/lib/format";
-import { DimStamp } from "@/components/stamp";
-import { ChainSpine } from "@/components/chain-spine";
+import { CaseTag } from "@/components/case-tag";
+import { ChainStrip } from "@/components/chain-strip";
 import { Button } from "@/components/ui/button";
+import { Reveal } from "@/components/reveal";
+import { REPO } from "@/lib/site";
+
+const PATH = [
+  ["Inspect the two cases", "/evidence/", "A failing baseline and a full recovery, both real, both anchored on chain."],
+  ["Verify with no keys", "/reproduce/", "Three commands. Dimensions 2 and 3 are checked against the chain, dimension 5 re-runs the fixture."],
+  ["Download the proof bundle", "/downloads/", "Ciphertext, signed events, cards, reports; SHA-256 of every file."],
+  ["Read what it does not prove", "/limits/", "The trustee can decrypt early. Metadata is public. Testnet, synthetic fixture."],
+] as const;
 
 export default function Home() {
-  const r = loadReport();
+  const good = loadReport(), base = loadReport("baseline-report.json");
   return (
     <>
-      <section className="grid gap-10 border-b border-hair pb-12 lg:grid-cols-[1.25fr_1fr]">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-[0.14em] text-ink-2">Post-quantum software continuity</p>
-          <h1 className="mt-3 font-serif text-5xl font-semibold leading-[1.02] tracking-tight sm:text-6xl">Your business should survive the failure of its software supplier. <em className="font-medium text-teal">Prove it today.</em></h1>
-          <p className="mt-6 max-w-2xl text-lg text-ink-2">A vendor packs a recovery bundle and encrypts it to a registered trustee. The trustee independently decrypts and tests the exact package and anchors the verdict. If the vendor fails, the customer requests release, the trustee re-seals it, and the customer restores the service. Everything below happened on QoreChain testnet.</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild variant="default"><Link href="/evidence/">Inspect the evidence <ArrowRight aria-hidden /></Link></Button>
-            <Button asChild><Link href="/reproduce/">Verify it yourself</Link></Button>
+      <section className="grid gap-x-6 gap-y-8 pb-16 pt-10 md:grid-cols-12 md:pt-16">
+        <p className="label text-[11px] text-ink-2 md:col-span-9">Post-quantum software continuity · QoreChain testnet</p>
+        <p aria-hidden className="display hidden text-right text-[56px] text-ink-2 md:col-span-3 md:block">00</p>
+        <h1 className="display text-[clamp(64px,12.5vw,196px)] md:col-span-12">Survive your supplier.</h1>
+        <div className="grid gap-8 md:col-span-12 md:grid-cols-12">
+          <p className="max-w-xl text-[21px] leading-snug md:col-span-6">If a software vendor fails, can its customers still run the product? Exeetqi lets an independent trustee <b className="font-medium">prove</b> the deposited package restores, then lets the customer restore it. Every step is signed and anchored on-chain.</p>
+          <div className="flex flex-wrap items-start gap-3 md:col-span-6 md:col-start-8">
+            <Button asChild variant="solid"><Link href="/reproduce/">Verify it yourself<ArrowRight aria-hidden /></Link></Button>
+            <Button asChild variant="quiet"><a href={REPO} rel="noopener noreferrer">Read the source<ArrowUpRight aria-hidden /></a></Button>
           </div>
         </div>
-        <aside aria-labelledby="latest" className="self-start border border-ink bg-sheet p-5">
-          <h2 id="latest" className="font-mono text-xs uppercase tracking-[0.14em]">Latest evidence run</h2>
-          <p className="mt-2 text-sm text-ink-2">Case <b className="text-ink">{r.caseId}</b> on <code>{r.chainId}</code>, {r.events.length} anchored events, head <code>{short(r.head!.eventHash)}</code>. Five dimensions, reported separately:</p>
-          <ul className="mt-4 space-y-2">
-            {DIMS.map((d) => (<li key={d.k} className="flex flex-wrap items-center justify-between gap-2 border-b border-hair pb-2"><span className="text-sm"><span className="font-mono text-xs text-ink-2">D{d.n}</span> {d.name}</span><DimStamp state={r.dimensions[d.k].state} /></li>))}
-          </ul>
-          <p className="mt-4 text-[13px] text-ink-2">Produced by <code>exeetqi verify --chain --reproduce</code> on <time dateTime={r.generatedAt}>{r.generatedAt}</time>. No single &ldquo;verified&rdquo; badge exists: valid maths is not chain state, and attestation is not reproduction.</p>
-        </aside>
       </section>
 
-      <section className="py-12" aria-labelledby="chain">
-        <h2 id="chain" className="font-serif text-3xl font-semibold">The chain of custody, as recorded</h2>
-        <p className="mt-2 max-w-3xl text-ink-2">Each event is signed with a hybrid classical and ML-DSA-87 signature, hash-chained to the one before, and anchored by a hybrid-signed transaction whose memo is the full event hash.</p>
-        <div className="mt-6"><ChainSpine report={r} /></div>
+      <section aria-labelledby="cases" className="border-t-2 border-ink py-14">
+        <div className="mb-10 grid gap-x-6 gap-y-3 md:grid-cols-12"><h2 id="cases" className="display text-[clamp(40px,6vw,88px)] md:col-span-8">Two real case files.</h2>
+          <p className="max-w-md text-[17px] text-ink-2 md:col-span-4 md:self-end">Same chain, same verifier. One archive is intact but cannot run. One is restored with the supplier&rsquo;s service stopped.</p></div>
+        <Reveal className="grid gap-10 lg:grid-cols-2">
+          <CaseTag report={base} folio="01" gloss="Intact. Cannot run." href="/evidence/#baseline-demo" />
+          <CaseTag report={good} folio="02" gloss="Restored. Supplier stopped." href="/evidence/#meridian-demo" />
+        </Reveal>
+        <p className="mt-8 max-w-3xl text-[15px] text-ink-2">Case 01 has valid hashes, valid signatures and verified anchors: a plain integrity check would pass it. Only the independent trustee test, which actually runs the package, catches that the configuration file is missing. That is the gap Exeetqi records.</p>
       </section>
 
-      <section className="grid gap-6 border-t border-hair py-12 md:grid-cols-3" aria-label="What each assurance means">
-        {[
-          ["Integrity", "The exact package is committed: a deterministic content digest plus a salted deposit commitment bound into the ciphertext."],
-          ["Confidentiality", "Only the registered trustee can open it, then only the registered customer. ML-KEM-1024 with X25519, bound to the chain and purpose."],
-          ["Readiness", "An independent party restored the deposited package, and the customer restored it again with the original service stopped."],
-        ].map(([t, b]) => (<div key={t}><h3 className="font-serif text-2xl font-semibold">{t}</h3><p className="mt-2 text-ink-2">{b}</p></div>))}
+      <section aria-labelledby="chain" className="border-t-2 border-ink py-14">
+        <h2 id="chain" className="display text-[clamp(40px,6vw,88px)]">Chain of custody.</h2>
+        <p className="mb-8 mt-3 max-w-2xl text-[17px] text-ink-2">The recovery case, event by event. Each is signed with a hybrid classical + ML-DSA-87 signature, linked to the one before, and anchored by a hybrid-signed transaction whose memo is the full event hash.</p>
+        <ChainStrip report={good} />
+      </section>
+
+      <section aria-labelledby="path" className="border-t-2 border-ink py-14">
+        <h2 id="path" className="display text-[clamp(40px,6vw,88px)]">Judge path.</h2>
+        <ol className="mt-8 border-t border-line">
+          {PATH.map(([t, h, d], i) => (
+            <li key={h} className="border-b border-line">
+              <Link href={h} className="grid min-h-[88px] items-baseline gap-x-6 gap-y-1 py-4 no-underline hover:bg-tag md:grid-cols-[88px_minmax(0,0.9fr)_minmax(0,1.2fr)_32px]">
+                <span className="display text-[44px] text-ink-2">{String(i + 1).padStart(2, "0")}</span>
+                <span className="display text-[30px]">{t}</span>
+                <span className="text-[15px] text-ink-2">{d}</span>
+                <ArrowRight aria-hidden className="hidden size-5 md:block" />
+              </Link>
+            </li>))}
+          <li className="border-b border-line">
+            <a href={REPO} rel="noopener noreferrer" className="grid min-h-[88px] items-baseline gap-x-6 gap-y-1 py-4 no-underline hover:bg-tag md:grid-cols-[88px_minmax(0,0.9fr)_minmax(0,1.2fr)_32px]">
+              <span className="display text-[44px] text-ink-2">05</span><span className="display text-[30px]">Read the source</span>
+              <span className="text-[15px] text-ink-2">TypeScript core, CLI and tests; Apache-2.0; threat model and architecture.</span><ArrowUpRight aria-hidden className="hidden size-5 md:block" />
+            </a></li>
+        </ol>
+      </section>
+
+      <section aria-label="Three assurances" className="border-t-2 border-ink py-14">
+        <dl className="grid border-t border-line md:grid-cols-3 md:border-t-0">
+          {[["Integrity", "The exact package is committed: a deterministic content digest plus a salted deposit commitment bound into the ciphertext."], ["Confidentiality", "Only the registered trustee can open it, then only the registered customer. ML-KEM-1024 with X25519, bound to the chain and the purpose."], ["Readiness", "An independent party restored the deposited package; the customer restored it again with the original service stopped."]].map(([t, b], i) => (
+            <div key={t} className={`border-b border-line py-6 md:border-b-0 md:py-0 ${i ? "md:border-l md:border-line md:pl-6" : ""} md:pr-6`}><dt className="display text-[34px]">{t}</dt><dd className="mt-2 text-[16px] text-ink-2">{b}</dd></div>))}
+        </dl>
       </section>
     </>
   );

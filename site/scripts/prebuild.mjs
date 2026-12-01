@@ -14,7 +14,8 @@ if (report.mode !== "live") { console.error("BUILD REFUSED: evidence/report.json
 
 const pub = new URL("../public/", import.meta.url).pathname;
 mkdirSync(join(pub, "fonts"), { recursive: true });
-for (const f of readdirSync(join(root, "packages/report/assets/fonts")).filter((x) => x.endsWith(".woff2") || x.startsWith("LICENSE"))) cpSync(join(root, "packages/report/assets/fonts", f), join(pub, "fonts", f));
+const nm = join(root, "node_modules");
+for (const [src, dst] of [["@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2", "archivo-wdth.woff2"], ["@fontsource/martian-mono/files/martian-mono-latin-400-normal.woff2", "martian-mono-400.woff2"], ["@fontsource/martian-mono/files/martian-mono-latin-500-normal.woff2", "martian-mono-500.woff2"], ["@fontsource-variable/archivo/LICENSE", "LICENSE-archivo.txt"], ["@fontsource/martian-mono/LICENSE", "LICENSE-martian-mono.txt"]]) cpSync(join(nm, src), join(pub, "fonts", dst));
 rmSync(join(pub, "evidence"), { recursive: true, force: true });
 cpSync(ev, join(pub, "evidence"), { recursive: true });
 const files = [];

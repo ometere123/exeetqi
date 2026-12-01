@@ -1,10 +1,9 @@
 "use client";
 import { useState } from "react";
 import { Copy, Maximize2, Minimize2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { short } from "@/lib/format";
 
-/** Long hash: shortened by default, full value one click away and selectable, one-click copy with fallback. Full value always printed. */
+/** Long hash: shortened by default, full value one click away and selectable, one-click copy with fallback; full value is always printed. */
 export function HashValue({ value, label }: { value: string; label: string }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState("");
@@ -16,15 +15,14 @@ export function HashValue({ value, label }: { value: string; label: string }) {
     }
     setMsg(ok ? "Copied" : "Copy failed: select the full value"); setTimeout(() => setMsg(""), 2500);
   }
+  const btn = "no-print inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-ink px-2.5 label text-[11px] transition-colors duration-150 hover:bg-ink hover:text-bg [&_svg]:size-3.5";
   return (
-    <span className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 align-middle">
-      <code className={`hash-short font-mono text-sm ${open ? "hidden" : ""}`} title={label}>{short(value)}</code>
-      <code className={`hash-full w-full select-all break-all border border-hair bg-sheet p-2 font-mono text-sm ${open ? "block" : "hidden"}`} aria-label={`${label} (full)`}>{value}</code>
-      <Button type="button" className="no-print" aria-pressed={open} aria-label={`${open ? "Show short" : "Show full"} ${label}`} onClick={() => setOpen((o) => !o)}>
-        {open ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}{open ? "Short" : "Full"}
-      </Button>
-      <Button type="button" className="no-print" aria-label={`Copy ${label}`} onClick={copy}><Copy aria-hidden />Copy</Button>
-      <span role="status" className="font-mono text-xs text-teal">{msg}</span>
+    <span className="inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-1 align-middle">
+      <code className={`hash-short mono text-[13px] ${open ? "hidden" : ""}`} title={label}>{short(value)}</code>
+      <code className={`hash-full mono w-full select-all break-all border border-line bg-sheet p-2 text-[13px] ${open ? "block" : "hidden"}`} aria-label={`${label} (full)`}>{value}</code>
+      <button type="button" className={btn} aria-pressed={open} aria-label={`${open ? "Show short" : "Show full"} ${label}`} onClick={() => setOpen((o) => !o)}>{open ? <Minimize2 aria-hidden /> : <Maximize2 aria-hidden />}{open ? "Short" : "Full"}</button>
+      <button type="button" className={btn} aria-label={`Copy ${label}`} onClick={copy}><Copy aria-hidden />Copy</button>
+      <span role="status" className="label text-[11px]">{msg}</span>
     </span>
   );
 }
