@@ -11,3 +11,6 @@
 | VR-10 faucet | Needs sign-in at dashboard.qorechain.io/faucet; human. |
 | VR-11 20-run stability | Pending (runner implemented; run on real fixture). |
 Network: sandbox allowlist extended (with approval) to api-testnet.qore.host, rpc-testnet.qore.host, docs/build/explore hosts. Testnet node info read live: network qorechain-diana, height ~11.09M.
+
+## Live read-path check (2026-12-01, packages/core/spikes/t02-live-reads.mts)
+Against `https://api-testnet.qore.host` with the real `RestChain`: `accountInfo`, `pqKey`, `kemKey` for the (unfunded) vendor address return not-found/unregistered, and `getTx` of an unknown hash returns null, so the not-found paths behave. Environment note: in this sandbox Node's built-in `fetch` ignores the proxy; run with `NODE_USE_ENV_PROXY=1` (Node >= 22.21). This is a sandbox requirement, not a product requirement.

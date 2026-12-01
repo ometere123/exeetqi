@@ -19,6 +19,7 @@ Last updated: 2026-12-01 ~16:30 UTC. Deadline: 2026-12-02 23:59 UTC.
 3. Netlify deploy: needs the owner's Netlify account/site.
 
 ## Next executable tasks
+0. In this sandbox run every CLI command with `NODE_USE_ENV_PROXY=1`.
 1. After funding: register all three, run the full lifecycle on qorechain-diana, record real tx hashes.
 2. verify --chain --reproduce, generate report.json + proof.html from real data, real-output screenshots/axe/print.
 3. README, ARCHITECTURE, THREAT-MODEL, AI_USAGE, CI, gitleaks, demo script, submission checklist.
