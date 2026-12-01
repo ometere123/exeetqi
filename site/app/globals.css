@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+@font-face{font-family:"Newsreader";font-weight:600;font-style:normal;font-display:swap;src:url(/fonts/newsreader-600.woff2) format("woff2")}
+@font-face{font-family:"Newsreader";font-weight:500;font-style:italic;font-display:swap;src:url(/fonts/newsreader-500i.woff2) format("woff2")}
+@font-face{font-family:"DM Mono";font-weight:400;font-style:normal;font-display:swap;src:url(/fonts/dm-mono-400.woff2) format("woff2")}
+@font-face{font-family:"DM Mono";font-weight:500;font-style:normal;font-display:swap;src:url(/fonts/dm-mono-500.woff2) format("woff2")}
+
+@theme {
+  --color-paper: #F3EEE2;
+  --color-paper-2: #E9E2D0;
+  --color-sheet: #FBF8F0;
+  --color-ink: #172F37;
+  --color-ink-2: #41565C;
+  --color-hair: #B9B09A;
+  --color-teal: #0A5C57;
+  --color-rust: #9A2B1C;
+  --color-ochre: #774A00;
+  --color-slate: #525C60;
+  --font-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html { background: var(--color-paper); -webkit-text-size-adjust: 100%; }
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; line-height: 1.6; }
+@layer base {
+  a { color: var(--color-teal); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; box-shadow: 0 0 0 6px var(--color-sheet); }
+}
+.stamp-fail-bg { background: repeating-linear-gradient(135deg, var(--color-rust) 0 6px, #7e2013 6px 12px); }
+.banner-hatch { background: repeating-linear-gradient(135deg, var(--color-ink) 0 14px, #24424b 14px 28px); }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
+@media print {
+  html, body { background: #fff; color: #000; }
+  nav, .no-print { display: none !important; }
+  .hash-full { display: block !important; }
+  .hash-short { display: none !important; }
+  [data-state="closed"] { display: block !important; }
+}

@@ -3,3 +3,9 @@ node_modules/
 CLAUDE.md
 .env
 packages/report/out/
+site/out/
+site/.next/
+site/public/evidence/
+site/public/fonts/
+site/next-env.d.ts
+*.tsbuildinfo

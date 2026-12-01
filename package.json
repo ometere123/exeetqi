@@ -4,8 +4,15 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "engines": { "node": ">=22" },
-  "workspaces": ["packages/core", "packages/cli", "packages/report"],
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "packages/core",
+    "packages/cli",
+    "packages/report",
+    "site"
+  ],
   "scripts": {
     "build": "npm run build -w @exeetqi/core && npm run build -w @exeetqi/report && npm run build -w exeetqi",
     "test": "vitest run",

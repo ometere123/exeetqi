@@ -1,3 +1,4 @@
+import { DIMS, FIXED_LIMITS, TONE_OF } from "./vocab.js";
 import { TEMPLATE, CSS, JS, FONTS } from "./assets.generated.js";
 import { parseReport } from "@exeetqi/core/contract";
 const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -13,22 +14,6 @@ const TONE = {
     unv: { cls: "st-unv", ic: "unv" }, nr: { cls: "st-nr", ic: "nr" },
 };
 const stamp = (tone, label) => `<span class="stamp ${TONE[tone].cls}">${icon(TONE[tone].ic)}<span>${esc(label)}</span></span>`;
-// Exact vocabulary: PDF 6.3 / 8. VALID and ATTESTED are computed-offline claims ("calc"); VERIFIED/REPRODUCED need external ground truth ("solid").
-const TONE_OF = { VALID: "calc", ATTESTED: "calc", VERIFIED: "solid", REPRODUCED: "solid", FAIL: "fail", UNVERIFIED: "unv", "NOT RUN": "nr" };
-const DIMS = [
-    { k: "d1", n: "1", name: "Math valid", proves: "Hashes, canonical bytes, chain linkage, commitments and signature maths are consistent.", not: "Does not show who signed, or that anything was anchored." },
-    { k: "d2", n: "2", name: "Registered identity", proves: "Each signer's key equals the on-chain ML-DSA key of a pinned-roster address.", not: "Needs the chain. Offline it is UNVERIFIED, not failed." },
-    { k: "d3", n: "3", name: "Chain anchoring", proves: "Transaction exists with code 0, exact memo, expected sender and hybrid verification event.", not: "Needs the chain. Offline it is UNVERIFIED, not failed." },
-    { k: "d4", n: "4", name: "Trustee-attested restoration", proves: "A rostered trustee signed PASS for the exact digest, commitment and test spec.", not: "An attributable claim by the trustee. It is not proof the restore works." },
-    { k: "d5", n: "5", name: "Independently reproduced", proves: "The verifier re-ran the public fixture and its digest equals the anchored one.", not: "Only possible for the public synthetic fixture; otherwise NOT RUN." },
-];
-const FIXED_LIMITS = [
-    "The trustee can decrypt the package before release. Release is a manual act; early decryption is disclosed, not prevented.",
-    "Metadata is public: addresses, timing, sizes and hashes appear on the chain and in the exchange folder.",
-    "Synthetic fixture only. A restore of the public fixture does not prove production recoverability.",
-    "“Valid through head X” does not prove that no other events exist.",
-    "Attribution is to pinned addresses, not to legal identities. A current registry key that differs from a historical one yields historical or unknown, never a silent failure of a past signature.",
-];
 const short = (h) => `${h.slice(0, 10)}…${h.slice(-6)}`;
 function hash(v, label) {
     if (v === null)

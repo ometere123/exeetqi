@@ -1,0 +1,177 @@
+{
+  "schema": "exeetqi.report.v1",
+  "generatedAt": "2026-12-01T16:35:24.304Z",
+  "mode": "live",
+  "verifier": {
+    "version": "exeetqi-verifier/0.1.0",
+    "chainChecked": true,
+    "reproduceRun": false
+  },
+  "caseId": "baseline-demo",
+  "chainId": "qorechain-diana",
+  "roster": [
+    {
+      "role": "vendor",
+      "address": "qor1wqgqequa7nyrtwt69ask92gsxmh03x0gltensg",
+      "fingerprint": "0b587cce448c46758343ada2c792e264"
+    },
+    {
+      "role": "trustee",
+      "address": "qor1qys4hluc6jak435g7uw3hwfaw8qu02lwphdlya",
+      "fingerprint": "3f5605d748fb71526f3470ac0f4de391"
+    },
+    {
+      "role": "customer",
+      "address": "qor156u3atc04764r378yf329ypurfwslnhylmfye0",
+      "fingerprint": "d6a3fce4630e6edf364b6c6f171da931"
+    }
+  ],
+  "head": {
+    "index": 1,
+    "eventHash": "53b618afa544a928ee7430dcd70968a7675ae0c0849c723f73d17a4c0cc1e62f"
+  },
+  "dimensions": {
+    "d1": {
+      "state": "VALID",
+      "checks": [
+        {
+          "id": "event-0-math",
+          "label": "Event 0 (DEPOSIT): hash, statement and both signatures are consistent",
+          "state": "pass"
+        },
+        {
+          "id": "event-0-link",
+          "label": "Event 0: previous hash and transition are legal",
+          "state": "pass"
+        },
+        {
+          "id": "event-1-math",
+          "label": "Event 1 (TEST): hash, statement and both signatures are consistent",
+          "state": "pass"
+        },
+        {
+          "id": "event-1-link",
+          "label": "Event 1: previous hash and transition are legal",
+          "state": "pass"
+        }
+      ]
+    },
+    "d2": {
+      "state": "VERIFIED",
+      "checks": [
+        {
+          "id": "roster-ltensg",
+          "label": "vendor qor1wqgqeq…: signing key matches the pinned fingerprint",
+          "state": "pass"
+        },
+        {
+          "id": "roster-phdlya",
+          "label": "trustee qor1qys4hl…: signing key matches the pinned fingerprint",
+          "state": "pass"
+        },
+        {
+          "id": "chain-key-ltensg",
+          "label": "vendor: signing key equals the key registered on chain",
+          "state": "pass"
+        },
+        {
+          "id": "chain-key-phdlya",
+          "label": "trustee: signing key equals the key registered on chain",
+          "state": "pass"
+        }
+      ]
+    },
+    "d3": {
+      "state": "VERIFIED",
+      "checks": [
+        {
+          "id": "event-0-tx",
+          "label": "Event 0 (DEPOSIT): tx FE5E11F579… code 0, exact memo, expected sender, hybrid verification event, height 11097186",
+          "state": "pass"
+        },
+        {
+          "id": "event-1-tx",
+          "label": "Event 1 (TEST): tx BE6C12C509… code 0, exact memo, expected sender, hybrid verification event, height 11097189",
+          "state": "pass"
+        }
+      ]
+    },
+    "d4": {
+      "state": "FAIL",
+      "checks": [
+        {
+          "id": "test-result",
+          "label": "Trustee's TEST result is PASS",
+          "state": "fail",
+          "expected": "PASS",
+          "actual": "FAIL",
+          "detail": "Trustee restoration test failed. Failing checks: pinned-fixture"
+        },
+        {
+          "id": "trustee-rostered",
+          "label": "TEST signed by the rostered trustee the deposit was sealed to",
+          "state": "pass"
+        },
+        {
+          "id": "test-digest",
+          "label": "TEST names the exact deposited content digest",
+          "state": "pass"
+        },
+        {
+          "id": "test-commitment",
+          "label": "TEST names the exact deposit commitment",
+          "state": "pass"
+        },
+        {
+          "id": "test-spec",
+          "label": "TEST names this verifier's pinned test-spec digest",
+          "state": "pass"
+        }
+      ]
+    },
+    "d5": {
+      "state": "NOT RUN",
+      "checks": [
+        {
+          "id": "fixture-digest",
+          "label": "Public fixture restored; digest equals the anchored digest",
+          "state": "skipped",
+          "detail": "Reproduction requires --reproduce and the public fixture."
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "type": "DEPOSIT",
+      "actor": "qor1wqgqequa7nyrtwt69ask92gsxmh03x0gltensg",
+      "eventHash": "1cea637e6c8a676e191e2bd42bab6426fbf72addeaca284f971ec8829f67bee1",
+      "prevEventHash": null,
+      "txHash": "FE5E11F579005995C1CA24B5A5715A25BD8D097CF21662D910345B9FB86B2C3A",
+      "height": 11097186,
+      "confirmedAt": "2026-12-01T16:28:43.000Z",
+      "explorerUrl": "https://dashboard.qorechain.io/explorer/tx/FE5E11F579005995C1CA24B5A5715A25BD8D097CF21662D910345B9FB86B2C3A",
+      "result": null,
+      "contentDigest": "3408d3b130c6a2d48b24b013d0899b894d27d6417e096bf8ebe7a6761ea2de39",
+      "depositCommitment": "f6c186ad76e25a58bc0748e73897120be2995b9fe0db0deea98ffa867ebd617f",
+      "anchorState": "CONFIRMED"
+    },
+    {
+      "type": "TEST",
+      "actor": "qor1qys4hluc6jak435g7uw3hwfaw8qu02lwphdlya",
+      "eventHash": "53b618afa544a928ee7430dcd70968a7675ae0c0849c723f73d17a4c0cc1e62f",
+      "prevEventHash": "1cea637e6c8a676e191e2bd42bab6426fbf72addeaca284f971ec8829f67bee1",
+      "txHash": "BE6C12C509C9FCA0785BE21D8727F3499CAFD21AB412D20152129F7F6F8CBFC3",
+      "height": 11097189,
+      "confirmedAt": "2026-12-01T16:28:47.000Z",
+      "explorerUrl": "https://dashboard.qorechain.io/explorer/tx/BE6C12C509C9FCA0785BE21D8727F3499CAFD21AB412D20152129F7F6F8CBFC3",
+      "result": "FAIL",
+      "contentDigest": "3408d3b130c6a2d48b24b013d0899b894d27d6417e096bf8ebe7a6761ea2de39",
+      "depositCommitment": "f6c186ad76e25a58bc0748e73897120be2995b9fe0db0deea98ffa867ebd617f",
+      "anchorState": "CONFIRMED"
+    }
+  ],
+  "limits": [
+    "The roster file was supplied by the person running this verification; its pinning is outside this report."
+  ]
+}

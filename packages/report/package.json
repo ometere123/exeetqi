@@ -25,6 +25,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./vocab": {
+      "types": "./dist/vocab.d.ts",
+      "default": "./dist/vocab.js"
     }
   }
 }
