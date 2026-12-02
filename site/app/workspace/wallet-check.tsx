@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MsgSend } from "cosmjs-types/cosmos/bank/v1beta1/tx";
 import { Button } from "@/components/ui/button";
 import { Agreements } from "./agreements";
 
@@ -11,6 +12,7 @@ export type NativeProvider = {
   enable(chainId: string): Promise<void>;
   getKey(chainId: string): Promise<{ bech32Address: string }>;
   signArbitrary?: (chainId: string, address: string, message: string) => Promise<unknown>;
+  signAndBroadcast?: (request: { chainId: string; memo: string; messages: { typeUrl: string; value: Uint8Array }[] }) => Promise<{ txHash: string }>;
 };
 
 export async function postWalletCheck<T>(operation: string, data: unknown, signal?: AbortSignal): Promise<T> {
@@ -84,7 +86,16 @@ export function WalletSignIn({ wallet, address }: { wallet: NativeProvider; addr
     return signature;
   }
 
-  if (signedIn) return <Agreements address={address} post={postWalletCheck} onSessionExpired={expireSession} signAttestation={signAttestation} />;
+  async function broadcastAnchor(memo: string) {
+    if (!wallet.signAndBroadcast) throw new Error("Update QoreX to broadcast a Diana anchor.");
+    if (!/^exq1:[0-9a-f]{64}$/.test(memo)) throw new Error("The anchor memo is invalid.");
+    if ((await wallet.getKey(chainId)).bech32Address !== address) throw new Error("The active wallet changed. Reconnect first.");
+    lifetime.current?.signal.throwIfAborted();
+    const value = MsgSend.encode(MsgSend.fromPartial({ fromAddress: address, toAddress: address, amount: [{ denom: "uqor", amount: "1" }] })).finish();
+    return (await wallet.signAndBroadcast({ chainId, memo, messages: [{ typeUrl: "/cosmos.bank.v1beta1.MsgSend", value }] })).txHash;
+  }
+
+  if (signedIn) return <Agreements address={address} post={postWalletCheck} onSessionExpired={expireSession} signAttestation={signAttestation} broadcastAnchor={broadcastAnchor} />;
 
   return (
     <section className="space-y-3" aria-label="Workspace sign-in">

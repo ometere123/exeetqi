@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { verifyMessageWithChain } from "@qorechain/qoresign/network";
 import { parseEnvelope, recipientHint } from "@qorechain/qoreseal";
 import { fetchMlkemPublicKey } from "@qorechain/qoreseal/network";
+import { anchorMemo, verifyRecoveryAnchor } from "./recovery-anchor.mjs";
 
 const chainId = "qorechain-diana";
 const rest = "https://api-testnet.qore.host";
@@ -10,8 +11,8 @@ const sessions = new Map();
 const lifetime = 180_000;
 const sessionLifetime = 1800;
 const packageLimit = 5 * 1024 * 1024 + 4096;
-const recoveryRoutes = new Set(["prepare-recovery", "record-recovery", "get-release", "get-recovery-proof"]);
-const depositRoutes = new Set(["list-deposits", "add-deposit", "get-deposit", "prepare-attestation", "record-attestation", ...recoveryRoutes]);
+const recoveryRoutes = new Set(["prepare-recovery", "record-recovery", "get-release", "get-recovery-proof", "prepare-anchor", "confirm-anchor"]);
+const depositRoutes = new Set(["list-deposits", "add-deposit", "get-deposit", "prepare-attestation", "record-attestation", "prepare-review", "record-review", ...recoveryRoutes]);
 const sha256 = /^[\da-f]{64}$/;
 const fetchWithTimeout = (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(12_000) });
 
@@ -52,21 +53,104 @@ async function checkRecipient(bytes, address) {
   if (!Buffer.from(envelope.entries[0].hint).equals(recipientHint(envelope.salt, key))) throw Error("Envelope recipient does not match the current Diana key.");
 }
 
+function staticReport(report, expectedDigest) {
+  if (report?.schema !== "exeetqi.static-recovery-report.v1" || report.contentDigest !== expectedDigest || !sha256.test(report.manifestDigest ?? "")
+    || !Array.isArray(report.checks) || report.checks.length < 1 || report.checks.length > 16) throw Error("Choose a static recovery report for this exact package.");
+  const checks = report.checks.map(({ id, kind, passed } = {}) => {
+    if (typeof id !== "string" || !/^[a-z][a-z0-9-]{0,39}$/.test(id) || !["file-sha256", "utf8-includes"].includes(kind) || typeof passed !== "boolean") {
+      throw Error("The report contains an invalid check.");
+    }
+    return { id, kind, passed };
+  });
+  if (new Set(checks.map(({ id }) => id)).size !== checks.length) throw Error("Recovery check IDs must be unique.");
+  const result = checks.every(({ passed }) => passed) ? "PASS" : "FAIL";
+  if (result !== report.result) throw Error("The report result does not match its checks.");
+  return { schema: report.schema, contentDigest: expectedDigest, manifestDigest: report.manifestDigest, result, checks };
+}
+
+async function handleReview(req, res, operation, payload, origin, agreements, item, session) {
+  if (session.address !== item.trustee) return json(res, 403, { error: "Only the assigned trustee can sign this outcome." });
+  const { kind, depositId } = payload;
+  const record = typeof depositId === "string" ? agreements.getDeposit(item.id, depositId) : null;
+  if (!record) return json(res, 404, { error: "Deposit unavailable." });
+  const attestation = agreements.getAttestation(depositId);
+  const recovery = agreements.getRecovery(depositId);
+  if (!["static", "validation-failed", "refused"].includes(kind)) return json(res, 400, { error: "Unknown trustee outcome." });
+  if ((kind === "static" && !attestation) || (kind === "validation-failed" && attestation)
+    || (kind === "refused" && (!recovery || recovery.released_at)) || agreements.getReviews(depositId).some((row) => row.kind === kind)) {
+    return json(res, 409, { error: "That outcome is unavailable in the current deposit state." });
+  }
+  if (operation === "prepare-review") {
+    let report;
+    try {
+      if (kind === "static") report = staticReport(payload.report, attestation.content_sha256);
+      else {
+        const allowed = kind === "refused" ? ["release conditions unmet", "owner identity not confirmed", "package recovery checks failed"]
+          : ["envelope could not be opened", "package integrity check failed"];
+        if (!allowed.includes(payload.reason)) throw Error("Choose a supported outcome reason.");
+        report = { result: kind === "refused" ? "REFUSED" : "FAIL", reason: payload.reason };
+      }
+    } catch (error) { return json(res, 422, { error: error.message }); }
+    const now = Date.now();
+    for (const [key, pending] of challenges) if (pending.expires <= now) challenges.delete(key);
+    if (challenges.size >= 128) return json(res, 429, { error: "Too many active signature requests. Try again shortly." });
+    const id = randomUUID();
+    const message = ["Exeetqi trustee review v1", `Workspace: ${origin}`, `Network: ${chainId}`, `Trustee: ${session.address}`,
+      `Owner: ${item.owner}`, `Supplier: ${item.supplier}`, `Agreement: ${item.id}`, `Deposit: ${depositId}`, `Envelope SHA-256: ${record.sha256}`,
+      `Review: ${kind}`, `Outcome: ${JSON.stringify(report)}`,
+      "Static checks inspect package files without executing application code.", `Issued: ${new Date(now).toISOString()}`, `Nonce: ${id}`].join("\n");
+    challenges.set(id, { token: session.token, agreementId: item.id, depositId, address: session.address, kind, report, message, expires: now + lifetime });
+    return json(res, 200, { id, message });
+  }
+  const challenge = challenges.get(payload.id);
+  if (!challenge || challenge.kind !== kind || challenge.token !== session.token || challenge.agreementId !== item.id || challenge.depositId !== depositId) {
+    return json(res, 409, { error: "Start a new trustee review for this deposit." });
+  }
+  challenges.delete(payload.id);
+  if (challenge.expires <= Date.now()) return json(res, 409, { error: "The trustee review request expired." });
+  await verifyMessageWithChain({ rest, chainId, signer: session.address, data: challenge.message,
+    signature: payload.signature, requirePq: true, fetch: fetchWithTimeout });
+  if (!activeSession(req)) return json(res, 401, { error: "Sign in again to save the trustee outcome." });
+  const review = agreements.addReview(challenge, payload.signature);
+  return review ? json(res, 201, { review }) : json(res, 409, { error: "The deposit state changed. Reload the agreement." });
+}
+
 async function handleRecovery(req, res, operation, payload, origin, agreements, item, session) {
   const { action, depositId } = payload;
   const record = typeof depositId === "string" ? agreements.getDeposit(item.id, depositId) : null;
   if (!record) return json(res, 404, { error: "Deposit unavailable." });
   const attestation = agreements.getAttestation(depositId);
-  if (!attestation) return json(res, 409, { error: "Trustee integrity attestation is required before recovery." });
-  if (operation === "get-recovery-proof") {
+  if (!attestation && operation !== "get-recovery-proof") return json(res, 409, { error: "Trustee integrity attestation is required before recovery." });
+  if (["get-recovery-proof", "prepare-anchor", "confirm-anchor"].includes(operation)) {
     const recovery = agreements.getRecoveryProof(depositId);
     const entry = (signer, message, signature) => message ? { signer, message, signature: JSON.parse(signature) } : null;
-    return json(res, 200, { schema: "exeetqi.recovery-proof.v1", chainId, agreementId: item.id, depositId,
-      attestation: entry(item.trustee, attestation.message, attestation.signature),
+    const statements = {
+      attestation: entry(item.trustee, attestation?.message, attestation?.signature),
       request: entry(item.owner, recovery?.request_message, recovery?.request_signature),
       release: entry(item.trustee, recovery?.release_message, recovery?.release_signature),
       confirmation: entry(item.owner, recovery?.recovery_message, recovery?.recovery_signature),
-    });
+    };
+    const anchors = agreements.getAnchors(depositId);
+    if (operation === "get-recovery-proof") {
+      const assignment = agreements.getAssignment(item.id);
+      return json(res, 200, { schema: "exeetqi.recovery-proof.v1", chainId, agreementId: item.id, depositId, ...statements, anchors,
+        assignment: entry(item.owner, assignment?.message, assignment?.signature),
+        reviews: agreements.getReviews(depositId).map((review) => ({ kind: review.kind, ...entry(review.signer, review.message, review.signature) })) });
+    }
+    const { step } = payload;
+    const statement = typeof step === "string" && Object.hasOwn(statements, step) ? statements[step] : null;
+    if (!statement) return json(res, 404, { error: "Signed statement unavailable." });
+    if (statement.signer !== session.address) return json(res, 403, { error: "Only the statement’s signer can anchor it." });
+    const existing = anchors.find((record) => record.step === step);
+    if (existing) return json(res, 200, { anchor: existing });
+    if (operation === "prepare-anchor") return json(res, 200, { memo: anchorMemo(statement.message) });
+    let anchor;
+    try { anchor = await verifyRecoveryAnchor(statement, payload.txHash); }
+    catch (error) { return json(res, 422, { error: error.message }); }
+    if (!anchor) return json(res, 202, { pending: true });
+    if (!activeSession(req)) return json(res, 401, { error: "Sign in again to record the confirmed anchor." });
+    if (!agreements.addAnchor(depositId, step, anchor)) return json(res, 409, { error: "This statement or transaction already has an anchor. Reload the agreement." });
+    return json(res, 201, { anchor: { step, ...anchor } });
   }
   if (operation === "get-release") {
     if (session.address !== item.owner) return json(res, 403, { error: "Only the owner can download the release." });
@@ -77,6 +161,7 @@ async function handleRecovery(req, res, operation, payload, origin, agreements, 
   if (!["request", "release", "confirm"].includes(action)) return json(res, 400, { error: "Unknown recovery action." });
   if (session.address !== (action === "release" ? item.trustee : item.owner)) return json(res, 403, { error: "Your wallet cannot perform this recovery action." });
   const recovery = agreements.getRecovery(depositId);
+  if (agreements.getReviews(depositId).some((review) => review.kind === "refused")) return json(res, 409, { error: "The trustee refused this recovery request." });
   if (action === "request" ? !!recovery : action === "release" ? !recovery || recovery.released_at : !recovery?.released_at || recovery.recovered_at) {
     return json(res, 409, { error: "This recovery action is unavailable or already recorded." });
   }
@@ -141,6 +226,32 @@ export async function walletCheck(req, res, route, origin, agreements) {
       sessions.delete(activeSession(req)?.token);
       return json(res, 200, { ended: true });
     }
+    if (agreements && (operation === "prepare-assignment" || operation === "record-assignment")) {
+      if (!session || session.address !== payload.address) return json(res, 401, { error: "Sign in before signing assignments." });
+      const item = typeof payload.agreementId === "string" ? agreements.get(payload.agreementId) : null;
+      if (!item || item.owner !== session.address) return json(res, 404, { error: "Owner agreement unavailable." });
+      if (agreements.getAssignment(item.id)) return json(res, 409, { error: "This agreement already has a signed assignment." });
+      if (operation === "prepare-assignment") {
+        const now = Date.now();
+        for (const [key, pending] of challenges) if (pending.expires <= now) challenges.delete(key);
+        if (challenges.size >= 128) return json(res, 429, { error: "Too many active signature requests. Try again shortly." });
+        const id = randomUUID();
+        const message = ["Exeetqi agreement assignments v1", `Workspace: ${origin}`, `Network: ${chainId}`, `Agreement: ${item.id}`,
+          `Owner: ${item.owner}`, `Supplier: ${item.supplier}`, `Trustee: ${item.trustee}`,
+          "I confirm these role assignments for this agreement.", `Issued: ${new Date(now).toISOString()}`, `Nonce: ${id}`].join("\n");
+        challenges.set(id, { token: session.token, assignmentId: item.id, message, expires: now + lifetime });
+        return json(res, 200, { id, message });
+      }
+      const challenge = challenges.get(payload.id);
+      if (!challenge || challenge.token !== session.token || challenge.assignmentId !== item.id) return json(res, 409, { error: "Start a new assignment signature request." });
+      challenges.delete(payload.id);
+      if (challenge.expires <= Date.now()) return json(res, 409, { error: "The assignment signature request expired." });
+      await verifyMessageWithChain({ rest, chainId, signer: session.address, data: challenge.message,
+        signature: payload.signature, requirePq: true, fetch: fetchWithTimeout });
+      if (!activeSession(req)) return json(res, 401, { error: "Sign in again before saving the assignments." });
+      const assignmentAt = agreements.addAssignment(item.id, challenge.message, payload.signature);
+      return assignmentAt ? json(res, 201, { assignmentAt }) : json(res, 409, { error: "The agreement assignment was already recorded." });
+    }
     if (agreements && (route === "/api/wallet-check/list-agreements" || route === "/api/wallet-check/create-agreement")) {
       if (!session || session.address !== payload.address) return json(res, 401, { error: "Sign a new message with this account to open its agreements." });
       if (route === "/api/wallet-check/list-agreements") return json(res, 200, { agreements: agreements.list(session.address) });
@@ -153,11 +264,14 @@ export async function walletCheck(req, res, route, origin, agreements) {
       const item = typeof agreementId === "string" ? agreements.get(agreementId) : null;
       if (!item || ![item.owner, item.supplier, item.trustee].includes(session.address)) return json(res, 404, { error: "Agreement unavailable." });
       if (recoveryRoutes.has(operation)) return await handleRecovery(req, res, operation, payload, origin, agreements, item, session);
-      if (operation === "list-deposits") return json(res, 200, { deposits: agreements.listDeposits(agreementId) });
+      if (operation === "list-deposits") return json(res, 200, { deposits: agreements.listDeposits(agreementId).map((deposit) => ({ ...deposit,
+        anchors: agreements.getAnchors(deposit.id), reviews: agreements.getReviews(deposit.id).map(({ kind, report, recorded_at }) => ({ kind, report: JSON.parse(report), recorded_at })) })) });
+      if (operation === "prepare-review" || operation === "record-review") return await handleReview(req, res, operation, payload, origin, agreements, item, session);
       if (operation === "prepare-attestation" || operation === "record-attestation") {
         if (session.address !== item.trustee) return json(res, 403, { error: "Only the assigned trustee can attest to this deposit." });
         const record = typeof payload.depositId === "string" ? agreements.getDeposit(agreementId, payload.depositId) : null;
         if (!record) return json(res, 404, { error: "Deposit unavailable." });
+        if (agreements.getReviews(record.id).some((review) => review.kind === "validation-failed")) return json(res, 409, { error: "This deposit already failed validation. Publish a new deposit to retry." });
         if (agreements.getAttestation(record.id)) return json(res, 409, { error: "An attestation already exists for this deposit." });
         if (operation === "prepare-attestation") {
           const { contentDigest } = payload;
@@ -175,7 +289,7 @@ export async function walletCheck(req, res, route, origin, agreements) {
           return json(res, 200, { id, message });
         }
         const challenge = challenges.get(payload.id);
-        if (!challenge || challenge.action || challenge.token !== session.token || challenge.agreementId !== agreementId || challenge.depositId !== record.id) {
+        if (!challenge || challenge.action || challenge.kind || challenge.token !== session.token || challenge.agreementId !== agreementId || challenge.depositId !== record.id) {
           return json(res, 409, { error: "Start a new attestation for this deposit." });
         }
         challenges.delete(payload.id);

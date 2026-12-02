@@ -4,15 +4,17 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Deposits } from "./deposits";
 
-type Agreement = { id: string; title: string; owner: string; supplier: string; trustee: string };
+type Agreement = { id: string; title: string; owner: string; supplier: string; trustee: string; assignment_at?: string };
 type Post = <T>(operation: string, data: unknown) => Promise<T>;
 
-export function Agreements({ address, post, onSessionExpired, signAttestation }: {
+export function Agreements({ address, post, onSessionExpired, signAttestation, broadcastAnchor }: {
   address: string; post: Post; onSessionExpired: () => void; signAttestation: (message: string) => Promise<unknown>;
+  broadcastAnchor: (memo: string) => Promise<string>;
 }) {
   const [agreements, setAgreements] = useState<Agreement[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(true);
+  const [notice, setNotice] = useState("");
   const [creating, setCreating] = useState(false);
   const title = useRef<HTMLInputElement>(null);
   const createButton = useRef<HTMLButtonElement>(null);
@@ -53,6 +55,23 @@ export function Agreements({ address, post, onSessionExpired, signAttestation }:
     }
   }
 
+  async function confirmAssignments(agreementId: string) {
+    setBusy(true);
+    setError("");
+    setNotice("Review the role assignments in QoreX.");
+    try {
+      const { id, message } = await post<{ id: string; message: string }>("prepare-assignment", { address, agreementId });
+      const signature = await signAttestation(message);
+      const { assignmentAt } = await post<{ assignmentAt: string }>("record-assignment", { address, agreementId, id, signature });
+      setAgreements((items) => items.map((item) => item.id === agreementId ? { ...item, assignment_at: assignmentAt } : item));
+      setNotice("Signed role assignments recorded.");
+    } catch (error) {
+      const declined = typeof error === "object" && error !== null && "code" in error && Number(error.code) === 4001;
+      setError(declined ? "Assignment signature declined in QoreX." : error instanceof Error ? error.message : "Could not sign the role assignments.");
+      setNotice("");
+    } finally { setBusy(false); }
+  }
+
   return (
     <section className="space-y-4" aria-label="Protection agreements">
       <h2 className="display text-3xl">Protection agreements</h2>
@@ -65,6 +84,7 @@ export function Agreements({ address, post, onSessionExpired, signAttestation }:
         <Button type="submit" disabled={busy}>Save agreement</Button>
       </form>
       {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
       {!busy && !error && agreements.length === 0 && <p>No protection agreements yet.</p>}
       <ul aria-live="polite" className="space-y-3">
         {agreements.map((agreement) => {
@@ -72,7 +92,9 @@ export function Agreements({ address, post, onSessionExpired, signAttestation }:
           return <li className="space-y-3 border border-line p-3" key={agreement.id}>
             <strong className="break-words">{agreement.title}</strong>
             <p>Your role {role}</p>
-            <Deposits address={address} owner={agreement.owner} agreementId={agreement.id} role={role} post={post} signAttestation={signAttestation} />
+            <p>{agreement.assignment_at ? "Role assignments signed by owner" : "Role assignments awaiting owner signature"}</p>
+            {role === "Owner" && !agreement.assignment_at && <Button disabled={busy} onClick={() => void confirmAssignments(agreement.id)}>Sign role assignments</Button>}
+            <Deposits address={address} owner={agreement.owner} agreementId={agreement.id} role={role} post={post} signAttestation={signAttestation} broadcastAnchor={broadcastAnchor} />
           </li>;
         })}
       </ul>

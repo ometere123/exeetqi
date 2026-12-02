@@ -2,10 +2,13 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { RecoveryAnchors, type RecoveryAnchor } from "./recovery-anchors";
 
 type Attestation = { content_sha256: string; attested_at: string };
+type ReviewKind = "static" | "validation-failed" | "refused";
+type Review = { kind: ReviewKind; report: { result: string; reason?: string }; recorded_at: string };
 type Recovery = { requested_at: string; released_at: string | null; release_sha256: string | null; recovered_at: string | null };
-type Deposit = { id: string; sha256: string; bytes: number } & Partial<Attestation & Recovery>;
+type Deposit = { id: string; sha256: string; bytes: number; anchors?: RecoveryAnchor[]; reviews?: Review[] } & Partial<Attestation & Recovery>;
 type Post = <T>(operation: string, data: unknown) => Promise<T>;
 const limit = 5 * 1024 * 1024 + 4096;
 
@@ -30,8 +33,9 @@ function save(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function Deposits({ address, owner, agreementId, role, post, signAttestation }: {
+export function Deposits({ address, owner, agreementId, role, post, signAttestation, broadcastAnchor }: {
   address: string; owner: string; agreementId: string; role: "Owner" | "Supplier" | "Trustee"; post: Post; signAttestation: (message: string) => Promise<unknown>;
+  broadcastAnchor: (memo: string) => Promise<string>;
 }) {
   const [records, setRecords] = useState<Deposit[]>([]);
   const [status, setStatus] = useState("");
@@ -120,14 +124,42 @@ export function Deposits({ address, owner, agreementId, role, post, signAttestat
     finally { setBusy(false); }
   }
 
+  async function reviewOutcome(event: FormEvent<HTMLFormElement>, record: Deposit, kind: ReviewKind) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setStatus("");
+    try {
+      let report: unknown;
+      if (kind === "static") {
+        const file = form.get("report");
+        if (!(file instanceof File) || !file.size || file.size > 8192) throw Error("Choose the static recovery report JSON from the CLI companion.");
+        report = JSON.parse(await file.text());
+      }
+      const scope = { address, agreementId, depositId: record.id, kind };
+      const { id, message } = await post<{ id: string; message: string }>("prepare-review", { ...scope, report, reason: form.get("reason") });
+      setStatus("Review the trustee outcome in QoreX.");
+      const signature = await signAttestation(message);
+      const { review } = await post<{ review: Review }>("record-review", { ...scope, id, signature });
+      setRecords((items) => items.map((item) => item.id === record.id ? { ...item, reviews: [...(item.reviews ?? []), review] } : item));
+      setStatus("Signed trustee outcome recorded.");
+    } catch (error) {
+      const declined = typeof error === "object" && error !== null && "code" in error && Number(error.code) === 4001;
+      setStatus(declined ? "Trustee outcome declined in QoreX." : error instanceof Error ? error.message : "Could not record the trustee outcome.");
+    } finally { setBusy(false); }
+  }
+
   async function attest(event: FormEvent<HTMLFormElement>, depositId: string) {
     event.preventDefault();
-    const contentDigest = String(new FormData(event.currentTarget).get("contentDigest")).trim().toLowerCase();
+    const file = new FormData(event.currentTarget).get("validatedPackage");
     setBusy(true);
-    setStatus("Review the trustee attestation in QoreX.");
+    setStatus("");
     try {
+      if (!(file instanceof File) || !file.size || file.size > limit) throw Error("Choose the validated package JSON from the CLI companion.");
+      const contentDigest = await hash(new Uint8Array(await file.arrayBuffer()));
       const scope = { address, agreementId, depositId };
       const { id, message } = await post<{ id: string; message: string }>("prepare-attestation", { ...scope, contentDigest });
+      setStatus("Review the trustee attestation in QoreX.");
       const signature = await signAttestation(message);
       const { attestation } = await post<{ attestation: Attestation }>("record-attestation", { ...scope, id, signature });
       setRecords((items) => items.map((item) => item.id === depositId ? { ...item, ...attestation } : item));
@@ -146,31 +178,59 @@ export function Deposits({ address, owner, agreementId, role, post, signAttestat
       </form>}
       {records.length === 0 && !busy && <p>No encrypted deposits yet.</p>}
       <ul className="space-y-2">
-        {records.map((record) => <li className="border-t border-line pt-2" key={record.id}>
-          <p>{record.bytes} bytes · {record.attested_at ? "Integrity attested by trustee" : "Trustee validation pending"}</p>
+        {records.map((record) => {
+          const validationFailed = record.reviews?.find(({ kind }) => kind === "validation-failed");
+          const refusal = record.reviews?.find(({ kind }) => kind === "refused");
+          const readiness = record.reviews?.find(({ kind }) => kind === "static");
+          return <li className="border-t border-line pt-2" key={record.id}>
+          <p>{record.bytes} bytes · {validationFailed ? "Trustee validation failed" : record.attested_at ? "Integrity attested by trustee" : "Trustee validation pending"}</p>
+          {validationFailed && <p>Reason: {validationFailed.report.reason}</p>}
           <p className="break-all font-mono text-xs">SHA-256 {record.sha256}</p>
           {record.attested_at && <>
             <p className="break-all font-mono text-xs">Recovered package SHA-256 {record.content_sha256}</p>
-            <p>Restoration not tested</p>
+            <p>{readiness ? `Trustee static recovery checks: ${readiness.report.result}. Application execution not tested.` : "Restoration not tested"}</p>
           </>}
           {role === "Trustee" && <Button disabled={busy} onClick={() => void download(record)}>Download envelope</Button>}
-          {role === "Trustee" && !record.attested_at && <details className="my-2">
+          {role === "Trustee" && !record.attested_at && !validationFailed && <details className="my-2">
             <summary>Record integrity attestation</summary>
             <form className="space-y-2 pt-2" onSubmit={(event) => void attest(event, record.id)}>
-              <label className="block">Recovered package SHA-256<input name="contentDigest" required pattern="[A-Fa-f0-9]{64}" maxLength={64} spellCheck={false} className="block w-full border border-ink p-2 font-mono text-sm" /></label>
-              <p>Use the content digest from the package validated by the trustee companion. Signing records an integrity attestation.</p>
+              <label className="block">Validated package from the CLI<input type="file" name="validatedPackage" required accept=".json" className="block w-full" /></label>
+              <p>The browser calculates SHA-256 locally. The validated package stays on your device.</p>
               <Button type="submit" variant="solid" disabled={busy}>Sign integrity attestation</Button>
             </form>
           </details>}
+          {role === "Trustee" && !record.attested_at && !validationFailed && <details className="my-2">
+            <summary>Report validation failure</summary>
+            <form className="space-y-2" onSubmit={(event) => void reviewOutcome(event, record, "validation-failed")}>
+              <label>Reason <select name="reason" className="block w-full border border-ink p-2"><option>envelope could not be opened</option><option>package integrity check failed</option></select></label>
+              <Button type="submit" disabled={busy}>Sign validation failure</Button>
+            </form>
+          </details>}
+          {role === "Trustee" && record.attested_at && !readiness && <details className="my-2">
+            <summary>Record static recovery checks</summary>
+            <form className="space-y-2" onSubmit={(event) => void reviewOutcome(event, record, "static")}>
+              <label className="block">Static recovery report JSON<input type="file" name="report" required accept=".json" className="block w-full" /></label>
+              <p>Choose the companion’s report for this package. The signed result covers static file checks.</p>
+              <Button type="submit" disabled={busy}>Sign static recovery result</Button>
+            </form>
+          </details>}
+          {validationFailed && <Button disabled={busy} onClick={() => void exportProof(record.id)}>Download signed evidence</Button>}
           {record.attested_at && <section className="space-y-2 border-t border-line pt-3" aria-label="Deposit recovery">
-            <p>{record.recovered_at ? "Package recovery confirmed" : record.released_at ? "Encrypted release available" : record.requested_at ? "Recovery requested" : "No recovery requested"}</p>
+            <p>{refusal ? `Trustee refused recovery: ${refusal.report.reason}` : record.recovered_at ? "Package recovery confirmed" : record.released_at ? "Encrypted release available" : record.requested_at ? "Recovery requested" : "No recovery requested"}</p>
             {role === "Owner" && !record.requested_at && <Button variant="solid" disabled={busy} onClick={() => void recoveryAction(record, "request")}>Request recovery</Button>}
-            {role === "Trustee" && record.requested_at && !record.released_at && <form className="space-y-2" onSubmit={(event) => void recoveryAction(record, "release", event)}>
+            {role === "Trustee" && record.requested_at && !record.released_at && !refusal && <form className="space-y-2" onSubmit={(event) => void recoveryAction(record, "release", event)}>
               <p>Seal the validated package to the owner using the CLI companion.</p>
               <p className="break-all font-mono text-xs">Owner {owner}</p>
               <label className="block">Encrypted release envelope<input required type="file" name="package" accept=".qoreseal" className="block w-full" /></label>
               <Button variant="solid" type="submit" disabled={busy}>Sign and publish release</Button>
             </form>}
+            {role === "Trustee" && record.requested_at && !record.released_at && !refusal && <details>
+              <summary>Refuse recovery request</summary>
+              <form className="space-y-2" onSubmit={(event) => void reviewOutcome(event, record, "refused")}>
+                <label>Reason <select name="reason" className="block w-full border border-ink p-2"><option>release conditions unmet</option><option>owner identity not confirmed</option><option>package recovery checks failed</option></select></label>
+                <Button type="submit" disabled={busy}>Sign trustee refusal</Button>
+              </form>
+            </details>}
             {role === "Owner" && record.released_at && <Button disabled={busy} onClick={() => void download(record, true)}>Download encrypted release</Button>}
             {role === "Owner" && record.released_at && !record.recovered_at && <form className="space-y-2" onSubmit={(event) => void recoveryAction(record, "confirm", event)}>
               <label className="block">Recovered package from the CLI<input required type="file" name="package" accept=".json" className="block w-full" /></label>
@@ -178,8 +238,11 @@ export function Deposits({ address, owner, agreementId, role, post, signAttestat
               <Button variant="solid" type="submit" disabled={busy}>Verify and sign recovery</Button>
             </form>}
             <Button disabled={busy} onClick={() => void exportProof(record.id)}>Download signed evidence</Button>
+            <RecoveryAnchors scope={{ address, agreementId, depositId: record.id }} role={role} post={post} broadcast={broadcastAnchor}
+              anchors={record.anchors} requested={!!record.requested_at} released={!!record.released_at} recovered={!!record.recovered_at} />
           </section>}
-        </li>)}
+        </li>;
+        })}
       </ul>
       <p role="status">{status}</p>
     </div>
