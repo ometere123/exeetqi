@@ -12,6 +12,8 @@ The published snapshot was exported before the workspace added signed assignment
 
 The synthetic recovered HTML opened in Chromium with the expected title and heading. That was a separate local smoke test. The four signed statements cover package integrity, request, release and recovery. See the historical Meridian proof for the on-chain restoration demonstration and its negative fixture. [Hosted historical evidence](https://exeetqi.netlify.app/)
 
+When you have private local copies of the files, the verifier also accepts `--deposit-envelope FILE`, `--release-envelope FILE`, and `--recovered-package FILE`. It hashes them locally against the signed references. The published evidence does not include those files.
+
 ## Define static recovery checks for a new package
 
 Place `exeetqi.recovery.json` in the supplied software directory before running `pack`. Select checks that reflect your deployment acceptance criteria. For example, the following check looks for the expected heading in the stored `index.html`.
@@ -36,3 +38,20 @@ Exit `0` means the file checks passed. Exit `2` means one or more checks failed 
 ## Anchor a signed statement
 
 In the authenticated local workspace, open **Diana transaction anchors**. The original signer can approve a 1 uqor self-transfer. QoreX discloses the network fee. The memo is `exq1:<commitment>` using SHA-256 over the domain `exeetqi-web-recovery-statement-v1`, one zero byte, and the exact UTF-8 signed message. The workspace stores a receipt only after verifying it against Diana. The memo commits to the signed statement and does not encode its contents.
+
+## Link an encryption companion for a fresh QoreX user
+
+The QoreX wallet remains the sign-in identity. Use a separate CLI profile to hold the encryption keys. This is useful when the QoreX account has a registered signing key and no usable recipient card. The owner and trustee can each link their own companion before the first deposit. Each agreement fixes its encryption recipients after custody begins.
+
+1. On the recipient’s device, set `EXQ_HOME` to a private directory outside the repository. Use the CLI `init` command with `--role C` for the owner or `--role T` for the trustee. Fund the companion’s public address from the Diana faucet, then use the CLI `register` command to create its public recipient card in the selected `--vault` exchange directory. Review the required testnet transactions. The CLI uses locally stored encrypted keys and does not require any QoreX recovery phrase.
+2. In the agreement, open **Encryption recipients**, select the companion’s public recipient card, and choose **Download companion challenge**. The signed message names the agreement, wallet, companion address and card digest.
+3. In the companion’s local terminal, set `EXQ_PASSPHRASE_FILE` to the private passphrase file and run:
+
+   ```sh
+   node site/scripts/sign-recipient-link.mjs C CHALLENGE_JSON SIGNATURE_JSON
+   ```
+
+   Use `T` instead of `C` for the trustee. Review the printed message and type `yes` to sign. Select the resulting public signature file in the workspace, then approve the same challenge in QoreX. The server checks both signatures and the registered recipient card before saving the link.
+4. Use the recipient address and card under **Encryption recipients** when sealing a deposit or release. Copies of the public card can be placed in the sender’s exchange directory as `cards/<address>.json`. The linked companion opens the resulting envelope locally. The user still signs custody and recovery statements in QoreX using the main wallet.
+
+Public recovery exports carry the dual signatures and card when a link is present. Registry checks inspect current keys. Key replacement and linked-companion recovery after deposit creation require a separate migration process. [QoreX key-management restrictions](https://docs.qorechain.io/qorex/dapp-integration/#messages-a-site-can-never-request) · [QoreSeal recipient cards](https://docs.qorechain.io/developer-tools/qoreseal/)

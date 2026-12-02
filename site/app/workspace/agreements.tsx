@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Deposits } from "./deposits";
+import { RecipientLinks, type RecipientLink } from "./recipient-links";
 
-type Agreement = { id: string; title: string; owner: string; supplier: string; trustee: string; assignment_at?: string };
+type Agreement = { id: string; title: string; owner: string; supplier: string; trustee: string; assignment_at?: string; recipientLinks?: RecipientLink[]; encryptionLocked?: boolean };
 type Post = <T>(operation: string, data: unknown) => Promise<T>;
 
 export function Agreements({ address, post, onSessionExpired, signAttestation, broadcastAnchor }: {
@@ -94,7 +95,11 @@ export function Agreements({ address, post, onSessionExpired, signAttestation, b
             <p>Your role {role}</p>
             <p>{agreement.assignment_at ? "Role assignments signed by owner" : "Role assignments awaiting owner signature"}</p>
             {role === "Owner" && !agreement.assignment_at && <Button disabled={busy} onClick={() => void confirmAssignments(agreement.id)}>Sign role assignments</Button>}
-            <Deposits address={address} owner={agreement.owner} agreementId={agreement.id} role={role} post={post} signAttestation={signAttestation} broadcastAnchor={broadcastAnchor} />
+            <RecipientLinks address={address} owner={agreement.owner} trustee={agreement.trustee} agreementId={agreement.id} post={post} sign={signAttestation}
+              links={agreement.recipientLinks ?? []} locked={!!agreement.encryptionLocked}
+              onLink={(link) => setAgreements((items) => items.map((item) => item.id === agreement.id ? { ...item, recipientLinks: [...(item.recipientLinks ?? []), link] } : item))} />
+            <Deposits address={address} owner={agreement.recipientLinks?.find((link) => link.wallet === agreement.owner)?.recipient ?? agreement.owner}
+              agreementId={agreement.id} role={role} post={post} signAttestation={signAttestation} broadcastAnchor={broadcastAnchor} />
           </li>;
         })}
       </ul>

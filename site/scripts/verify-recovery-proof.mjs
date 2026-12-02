@@ -1,6 +1,9 @@
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { parseArgs } from "node:util";
 import { verifyMessageWithChain } from "@qorechain/qoresign/network";
 import { verifyRecoveryAnchor } from "./recovery-anchor.mjs";
+import { verifyRecipientLink } from "./recipient-link.mjs";
 
 const chainId = "qorechain-diana";
 const rest = "https://api-testnet.qore.host";
@@ -61,6 +64,18 @@ function verifyScope(proof) {
     fields[step] = values;
   }
   const base = fields.attestation;
+  const trustee = assignments?.get("Trustee") ?? proof.attestation?.signer;
+  const owner = assignments?.get("Owner") ?? proof.request?.signer;
+  const linked = new Map();
+  const recipients = new Set();
+  for (const link of proof.recipientLinks ?? []) {
+    if (linked.has(link.wallet) || recipients.has(link.recipient) || (assignments && ![trustee, owner].includes(link.wallet))
+      || [trustee, owner, assignments?.get("Supplier")].includes(link.recipient)) throw Error("Invalid or duplicate companion assignment.");
+    linked.set(link.wallet, link.recipient);
+    recipients.add(link.recipient);
+  }
+  if (base && base.get("Encryption recipient") !== linked.get(trustee)) throw Error("Attestation does not match the signed trustee encryption recipient.");
+  if (fields.release && fields.release.get("Encryption recipient") !== linked.get(owner)) throw Error("Release does not match the signed owner encryption recipient.");
   if (assignments && ((base && proof.attestation.signer !== assignments.get("Trustee"))
     || (proof.request && proof.request.signer !== assignments.get("Owner")))) throw Error("Recovery signers disagree with the signed role assignments.");
   if (base && (!digest.test(base.get("Package SHA-256")) || !digest.test(base.get("Envelope SHA-256")))) throw Error("The attestation does not carry valid digests.");
@@ -108,17 +123,25 @@ function verifyScope(proof) {
     reviewed.add(review.kind);
   }
   if (!base && !reviewed.has("validation-failed")) throw Error("The evidence has no signed validation outcome.");
-  return Object.keys(fields);
+  return fields;
 }
 
 try {
-  if (process.argv.length !== 3) throw Error("Usage: node site/scripts/verify-recovery-proof.mjs RECOVERY_PROOF_JSON");
-  const proof = JSON.parse(await readFile(process.argv[2], "utf8"));
-  const steps = verifyScope(proof);
+  const { positionals, values } = parseArgs({ allowPositionals: true, options: {
+    "deposit-envelope": { type: "string" }, "release-envelope": { type: "string" }, "recovered-package": { type: "string" },
+  } });
+  if (positionals.length !== 1) throw Error("Usage: node site/scripts/verify-recovery-proof.mjs RECOVERY_PROOF_JSON [--deposit-envelope FILE] [--release-envelope FILE] [--recovered-package FILE]");
+  const proof = JSON.parse(await readFile(positionals[0], "utf8"));
+  const scope = verifyScope(proof);
+  const steps = Object.keys(scope);
   if (proof.assignment) {
     const { signer, message, signature } = proof.assignment;
     await verifyMessageWithChain({ rest, chainId, signer, data: message, signature, requirePq: true,
       fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(12_000) }) });
+  }
+  for (const link of proof.recipientLinks ?? []) {
+    const scope = await verifyRecipientLink(link);
+    if (scope.agreementId !== proof.agreementId) throw Error("Companion signature belongs to a different agreement.");
   }
   for (const step of steps) {
     const { signer, message, signature } = proof[step];
@@ -136,9 +159,21 @@ try {
     if (!confirmed || confirmed.height !== anchor.height || confirmed.confirmedAt !== anchor.confirmedAt) throw Error("Reported anchor is not confirmed by Diana.");
     anchored.add(anchor.step);
   }
+  const expectedFiles = {
+    "deposit-envelope": scope.attestation?.get("Envelope SHA-256") ?? (proof.reviews?.[0] ? decodeMessage(proof.reviews[0].message).values.get("Envelope SHA-256") : undefined),
+    "release-envelope": scope.release?.get("Release envelope SHA-256"),
+    "recovered-package": scope.attestation?.get("Package SHA-256"),
+  };
+  for (const [type, expected] of Object.entries(expectedFiles)) {
+    if (!values[type]) continue;
+    const actual = createHash("sha256").update(await readFile(values[type])).digest("hex");
+    if (!expected || expected !== actual) throw Error(`Supplied ${type} disagrees with the signed digest, or no matching statement exists.`);
+    console.log(`Verified supplied ${type} against its signed SHA-256.`);
+  }
   console.log(`Verified ${[...steps, ...(proof.reviews ?? []).map(({ kind }) => kind)].join(", ")} against current Diana signing keys. Evidence describes signed statements and does not verify software execution.`);
   console.log(`Confirmed Diana anchors: ${anchored.size ? [...anchored].join(", ") : "none"}.`);
   console.log(proof.assignment ? "Verified the owner’s signed role assignments." : "No signed agreement assignments were included.");
+  if (proof.recipientLinks?.length) console.log(`Verified ${proof.recipientLinks.length} dual-signed encryption recipient link(s).`);
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Recovery proof verification failed.");
   process.exitCode = 1;

@@ -9,7 +9,9 @@ import { openAgreements } from "../scripts/agreements.mjs";
 import { anchorMemo, verifyRecoveryAnchor } from "../scripts/recovery-anchor.mjs";
 import { walletCheck } from "../scripts/wallet-check.mjs";
 import { checkStaticRecovery } from "../scripts/static-recovery.mjs";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import { addressFromBytes } from "@qorechain/qoresign";
+import { linkMessage, parseLinkMessage } from "../scripts/recipient-link.mjs";
 
 const network = vi.hoisted(() => ({ key: null }));
 vi.mock("@qorechain/qoreseal/network", () => ({ fetchMlkemPublicKey: async () => network.key }));
@@ -70,7 +72,10 @@ function deposit(attested = true) {
 }
 
 it("enforces request ownership, release order, recipient custody and a matching recovery digest", async () => {
+  const companion = addressFromBytes(Buffer.alloc(20, 22)).bech32;
+  expect(store.bindRecipient(agreement.id, { wallet: owner, recipient: companion })).toBe(true);
   const id = deposit();
+  expect(store.bindRecipient(agreement.id, { wallet: trustee, recipient: addressFromBytes(Buffer.alloc(20, 23)).bech32 })).toBe(false);
   const [asOwner, asSupplier, asTrustee] = await Promise.all([participant(owner, id), participant(supplier, id), participant(trustee, id)]);
   expect((await asSupplier("prepare-recovery", { action: "request" })).status).toBe(403);
   expect((await asSupplier("prepare-assignment")).status).toBe(404);
@@ -93,7 +98,19 @@ it("enforces request ownership, release order, recipient custody and a matching 
   const proof = await (await asSupplier("get-recovery-proof")).json();
   expect(proof.confirmation.signer).toBe(owner);
   expect(proof.assignment.message).toContain(`Supplier: ${supplier}`);
+  expect(proof.release.message).toContain(`Encryption recipient: ${companion}`);
   expect(proof.anchors).toEqual([]);
+});
+
+it("limits each link challenge to the named local agreement, card and companion", () => {
+  const now = Date.now();
+  const companion = addressFromBytes(Buffer.alloc(20, 22)).bech32;
+  const card = { address: companion };
+  const message = linkMessage({ origin, agreementId: agreement.id, wallet: owner, recipient: companion, card,
+    id: randomUUID(), issued: new Date(now).toISOString(), expires: new Date(now + 600_000).toISOString() });
+  expect(parseLinkMessage(message)).toMatchObject({ agreementId: agreement.id, wallet: owner, recipient: companion });
+  expect(() => parseLinkMessage(message.replace(`Companion: ${companion}`, `Companion: ${owner}`))).toThrow(/scope/);
+  expect(() => parseLinkMessage(message.replace(origin, "https://remote.example"))).toThrow(/scope/);
 });
 
 it("records a terminal trustee refusal without authorizing release", async () => {

@@ -39,6 +39,10 @@ export async function openAgreements(file) {
       agreement_id TEXT PRIMARY KEY REFERENCES agreements(id), message TEXT NOT NULL,
       signature TEXT NOT NULL, recorded_at TEXT NOT NULL
     ) STRICT;
+    CREATE TABLE IF NOT EXISTS agreement_recipient_links (
+      agreement_id TEXT NOT NULL REFERENCES agreements(id), wallet TEXT NOT NULL, recipient TEXT NOT NULL,
+      evidence TEXT NOT NULL, PRIMARY KEY (agreement_id, wallet), UNIQUE (agreement_id, recipient)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS deposits (
       id TEXT PRIMARY KEY, agreement_id TEXT NOT NULL REFERENCES agreements(id),
       sha256 TEXT NOT NULL, ciphertext BLOB NOT NULL, created_at TEXT NOT NULL,
@@ -73,6 +77,9 @@ export async function openAgreements(file) {
     FROM deposits d LEFT JOIN deposit_attestations a ON a.deposit_id = d.id LEFT JOIN deposit_recovery r ON r.deposit_id = d.id
     WHERE d.agreement_id = ? ORDER BY d.created_at DESC, d.id`);
   const getAttestation = db.prepare("SELECT * FROM deposit_attestations WHERE deposit_id = ?");
+  const recipientLinks = db.prepare("SELECT evidence FROM agreement_recipient_links WHERE agreement_id = ? ORDER BY wallet");
+  const insertLink = db.prepare(`INSERT INTO agreement_recipient_links
+    SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM deposits WHERE agreement_id = ?) ON CONFLICT DO NOTHING`);
   const getRecovery = db.prepare(`SELECT requested_at, released_at, release_sha256, recovered_at FROM deposit_recovery WHERE deposit_id = ?`);
   const getRelease = db.prepare("SELECT release_ciphertext, release_sha256 FROM deposit_recovery WHERE deposit_id = ? AND released_at IS NOT NULL");
   const recoveryProof = db.prepare(`SELECT request_message, request_signature, requested_at, release_message, release_signature, released_at,
@@ -103,6 +110,8 @@ export async function openAgreements(file) {
   return {
     list(address) { return list.all(address, address, address); },
     get(id) { return agreement.get(id); },
+    getRecipientLinks(id) { return recipientLinks.all(id).map(({ evidence }) => JSON.parse(evidence)); },
+    bindRecipient(id, link) { return insertLink.run(id, link.wallet, link.recipient, JSON.stringify(link), id).changes > 0; },
     getAssignment(id) { return assignment.get(id); },
     addAssignment(id, message, signature) {
       const recordedAt = new Date().toISOString();

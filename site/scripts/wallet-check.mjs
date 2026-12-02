@@ -3,6 +3,7 @@ import { verifyMessageWithChain } from "@qorechain/qoresign/network";
 import { parseEnvelope, recipientHint } from "@qorechain/qoreseal";
 import { fetchMlkemPublicKey } from "@qorechain/qoreseal/network";
 import { anchorMemo, verifyRecoveryAnchor } from "./recovery-anchor.mjs";
+import { checkRecipientCard, linkMessage, publicCard, publicSignature, verifyRecipientLink } from "./recipient-link.mjs";
 
 const chainId = "qorechain-diana";
 const rest = "https://api-testnet.qore.host";
@@ -51,6 +52,46 @@ async function checkRecipient(bytes, address) {
   if (envelope.mode !== "hybrid" || envelope.anonymous || envelope.entries.length !== 1) throw Error("Expected one named hybrid recipient.");
   const key = await fetchMlkemPublicKey({ rest, address, fetch: fetchWithTimeout });
   if (!Buffer.from(envelope.entries[0].hint).equals(recipientHint(envelope.salt, key))) throw Error("Envelope recipient does not match the current Diana key.");
+}
+
+const encryptionRecipient = (links, wallet) => links.find((link) => link.wallet === wallet)?.recipient ?? wallet;
+
+async function handleLink(req, res, operation, payload, origin, agreements, session) {
+  if (!session || payload.address !== session.address) return json(res, 401, { error: "Sign in before linking encryption." });
+  const item = typeof payload.agreementId === "string" ? agreements.get(payload.agreementId) : null;
+  if (!item || ![item.owner, item.trustee].includes(session.address)) return json(res, 404, { error: "Encryption recipient assignment unavailable." });
+  if (agreements.listDeposits(item.id).length || agreements.getRecipientLinks(item.id).some((link) => link.wallet === session.address)) {
+    return json(res, 409, { error: "Encryption recipient links can only be created before the first deposit." });
+  }
+  if (operation === "prepare-recipient-link") {
+    let card;
+    try {
+      card = publicCard(payload.card);
+      if ([item.owner, item.supplier, item.trustee].includes(card.address)) throw Error("Use a separate companion account outside this agreement’s wallet roles.");
+      await checkRecipientCard(card);
+    } catch (error) { return json(res, 422, { error: error.message }); }
+    if (!activeSession(req)) return json(res, 401, { error: "Sign in again to prepare a recipient link." });
+    const now = Date.now();
+    for (const [key, pending] of challenges) if (pending.expires <= now) challenges.delete(key);
+    if (challenges.size >= 128) return json(res, 429, { error: "Too many active signature requests. Try again shortly." });
+    const id = randomUUID();
+    const expires = now + 10 * 60_000;
+    const message = linkMessage({ origin, agreementId: item.id, wallet: session.address, recipient: card.address,
+      card, id, issued: new Date(now).toISOString(), expires: new Date(expires).toISOString() });
+    challenges.set(id, { token: session.token, linkAgreementId: item.id, card, expires, message });
+    return json(res, 200, { id, message });
+  }
+  const challenge = challenges.get(payload.id);
+  if (!challenge || challenge.token !== session.token || challenge.linkAgreementId !== item.id) return json(res, 409, { error: "Start a new encryption link challenge." });
+  challenges.delete(payload.id);
+  if (challenge.expires <= Date.now()) return json(res, 409, { error: "The encryption link challenge expired." });
+  try {
+    const link = { wallet: session.address, recipient: challenge.card.address, card: challenge.card, message: challenge.message,
+      walletSignature: publicSignature(payload.walletSignature), companionSignature: publicSignature(payload.companionSignature) };
+    await verifyRecipientLink(link);
+    if (!activeSession(req)) return json(res, 401, { error: "Sign in again to save the recipient link." });
+    return agreements.bindRecipient(item.id, link) ? json(res, 201, { link }) : json(res, 409, { error: "A deposit or recipient link was already recorded." });
+  } catch (error) { return json(res, 422, { error: error.message }); }
 }
 
 function staticReport(report, expectedDigest) {
@@ -120,6 +161,7 @@ async function handleRecovery(req, res, operation, payload, origin, agreements, 
   const record = typeof depositId === "string" ? agreements.getDeposit(item.id, depositId) : null;
   if (!record) return json(res, 404, { error: "Deposit unavailable." });
   const attestation = agreements.getAttestation(depositId);
+  const links = agreements.getRecipientLinks(item.id);
   if (!attestation && operation !== "get-recovery-proof") return json(res, 409, { error: "Trustee integrity attestation is required before recovery." });
   if (["get-recovery-proof", "prepare-anchor", "confirm-anchor"].includes(operation)) {
     const recovery = agreements.getRecoveryProof(depositId);
@@ -134,7 +176,7 @@ async function handleRecovery(req, res, operation, payload, origin, agreements, 
     if (operation === "get-recovery-proof") {
       const assignment = agreements.getAssignment(item.id);
       return json(res, 200, { schema: "exeetqi.recovery-proof.v1", chainId, agreementId: item.id, depositId, ...statements, anchors,
-        assignment: entry(item.owner, assignment?.message, assignment?.signature),
+        assignment: entry(item.owner, assignment?.message, assignment?.signature), recipientLinks: links,
         reviews: agreements.getReviews(depositId).map((review) => ({ kind: review.kind, ...entry(review.signer, review.message, review.signature) })) });
     }
     const { step } = payload;
@@ -185,6 +227,7 @@ async function handleRecovery(req, res, operation, payload, origin, agreements, 
     const message = [`Exeetqi recovery ${action} v1`, `Workspace: ${origin}`, `Network: ${chainId}`, `Signer: ${session.address}`,
       `Owner: ${item.owner}`, `Trustee: ${item.trustee}`, `Agreement: ${item.id}`, `Deposit: ${depositId}`,
       `Deposit envelope SHA-256: ${record.sha256}`, `Package SHA-256: ${attestation.content_sha256}`,
+      ...(action === "release" && encryptionRecipient(links, item.owner) !== item.owner ? [`Encryption recipient: ${encryptionRecipient(links, item.owner)}`] : []),
       ...(releaseDigest ? [`Release envelope SHA-256: ${releaseDigest}`] : []), statement,
       `Issued: ${new Date(now).toISOString()}`, `Nonce: ${id}`].join("\n");
     challenges.set(id, { token: session.token, agreementId: item.id, depositId, action, releaseDigest, message, expires: now + lifetime });
@@ -201,7 +244,7 @@ async function handleRecovery(req, res, operation, payload, origin, agreements, 
     try {
       bytes = envelopeBytes(payload.ciphertext);
       if (createHash("sha256").update(bytes).digest("hex") !== challenge.releaseDigest) throw Error("The submitted release differs from the signed envelope.");
-      await checkRecipient(bytes, item.owner);
+      await checkRecipient(bytes, encryptionRecipient(links, item.owner));
     } catch (error) { return json(res, 422, { error: error.message || "The release envelope could not be verified." }); }
   }
   await verifyMessageWithChain({ rest, chainId, signer: session.address, data: challenge.message,
@@ -221,10 +264,13 @@ export async function walletCheck(req, res, route, origin, agreements) {
     const session = activeSession(req);
     const mayUpload = operation === "add-deposit" || operation === "record-recovery";
     if (mayUpload && !session) return json(res, 401, { error: "Sign in before publishing an envelope." });
-    const payload = await readJson(req, mayUpload ? Math.ceil(packageLimit * 4 / 3) + 16_384 : undefined);
+    const payload = await readJson(req, mayUpload ? Math.ceil(packageLimit * 4 / 3) + 16_384 : operation === "record-recipient-link" ? 32_768 : undefined);
     if (route === "/api/wallet-check/end-session") {
       sessions.delete(activeSession(req)?.token);
       return json(res, 200, { ended: true });
+    }
+    if (agreements && (operation === "prepare-recipient-link" || operation === "record-recipient-link")) {
+      return await handleLink(req, res, operation, payload, origin, agreements, session);
     }
     if (agreements && (operation === "prepare-assignment" || operation === "record-assignment")) {
       if (!session || session.address !== payload.address) return json(res, 401, { error: "Sign in before signing assignments." });
@@ -254,7 +300,9 @@ export async function walletCheck(req, res, route, origin, agreements) {
     }
     if (agreements && (route === "/api/wallet-check/list-agreements" || route === "/api/wallet-check/create-agreement")) {
       if (!session || session.address !== payload.address) return json(res, 401, { error: "Sign a new message with this account to open its agreements." });
-      if (route === "/api/wallet-check/list-agreements") return json(res, 200, { agreements: agreements.list(session.address) });
+      if (route === "/api/wallet-check/list-agreements") return json(res, 200, { agreements: agreements.list(session.address).map((item) => ({ ...item,
+        recipientLinks: agreements.getRecipientLinks(item.id).map(({ wallet, recipient, card }) => ({ wallet, recipient, card })),
+        encryptionLocked: agreements.listDeposits(item.id).length > 0 })) });
       try { return json(res, 201, { agreement: agreements.create(session.address, payload) }); }
       catch { return json(res, 422, { error: "Use a short name and a different valid Diana address for each role." }); }
     }
@@ -280,8 +328,10 @@ export async function walletCheck(req, res, route, origin, agreements) {
           for (const [key, pending] of challenges) if (pending.expires <= now) challenges.delete(key);
           if (challenges.size >= 128) return json(res, 429, { error: "Too many active signature requests. Try again shortly." });
           const id = randomUUID();
+          const recipient = encryptionRecipient(agreements.getRecipientLinks(agreementId), item.trustee);
           const message = ["Exeetqi trustee integrity attestation v1", `Workspace: ${origin}`, `Network: ${chainId}`,
             `Trustee: ${session.address}`, `Agreement: ${agreementId}`, `Deposit: ${record.id}`, `Envelope SHA-256: ${record.sha256}`,
+            ...(recipient !== item.trustee ? [`Encryption recipient: ${recipient}`] : []),
             `Package SHA-256: ${contentDigest}`, "I decrypted this deposit and verified the package manifest and file hashes.",
             "Restoration was not tested by this attestation.", `Issued: ${new Date(now).toISOString()}`, `Nonce: ${id}`].join("\n");
           challenges.set(id, { address: session.address, token: session.token, agreementId, depositId: record.id,
@@ -309,8 +359,10 @@ export async function walletCheck(req, res, route, origin, agreements) {
       if (session.address !== item.supplier) return json(res, 403, { error: "Only the assigned supplier can publish deposits." });
       try {
         const bytes = envelopeBytes(payload.ciphertext);
-        await checkRecipient(bytes, item.trustee);
+        const recipient = encryptionRecipient(agreements.getRecipientLinks(item.id), item.trustee);
+        await checkRecipient(bytes, recipient);
         if (!activeSession(req)) return json(res, 401, { error: "Sign a new message before publishing a deposit." });
+        if (recipient !== encryptionRecipient(agreements.getRecipientLinks(item.id), item.trustee)) return json(res, 409, { error: "The trustee’s encryption recipient changed. Reseal the deposit." });
         return json(res, 201, { deposit: agreements.addDeposit(agreementId, bytes) });
       } catch {
         return json(res, 422, { error: "Deposit refused. Check the envelope, the trustee’s current Diana key, and local storage limits." });

@@ -220,7 +220,7 @@ export function Deposits({ address, owner, agreementId, role, post, signAttestat
             {role === "Owner" && !record.requested_at && <Button variant="solid" disabled={busy} onClick={() => void recoveryAction(record, "request")}>Request recovery</Button>}
             {role === "Trustee" && record.requested_at && !record.released_at && !refusal && <form className="space-y-2" onSubmit={(event) => void recoveryAction(record, "release", event)}>
               <p>Seal the validated package to the owner using the CLI companion.</p>
-              <p className="break-all font-mono text-xs">Owner {owner}</p>
+              <p className="break-all font-mono text-xs">Owner encryption address {owner}</p>
               <label className="block">Encrypted release envelope<input required type="file" name="package" accept=".qoreseal" className="block w-full" /></label>
               <Button variant="solid" type="submit" disabled={busy}>Sign and publish release</Button>
             </form>}
